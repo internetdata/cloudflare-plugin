@@ -94,7 +94,7 @@ A visitor who matches then sees the check. Passing it sets a cookie that lets th
 
 The Worker looks each address up at most once an hour in each Cloudflare data center, and every copy of the Worker there shares the answer. Requests for static files (`.css`, `.js`, images and fonts) and `OPTIONS` requests are passed on without a lookup. Every request on the route still counts against your Workers plan. To keep a path off the Worker altogether, such as `example.com/assets/*`, add a route for it with no Worker: the most specific route wins.
 
-If the API doesn't answer within `TIMEOUT_MS`, or answers with an error, the visitor is let through and the header says why, unless `FAIL_CLOSED` is `true`. A setting that's wrong stops the Worker checking anyone until it's fixed, and the page at its `workers.dev` address names the setting. Each refusal, challenge and logged match is a line in the Worker's logs, under **Workers & Pages** > **internetdata** > **Logs**.
+If the API doesn't answer within `TIMEOUT_MS`, or answers with an error, the visitor is let through and the header says why, unless `FAIL_CLOSED` is `true`. So is a lookup past your organization's lookups with every field, which the Worker also logs as an error, once a minute at most. A setting that's wrong stops the Worker checking anyone until it's fixed, and the page at its `workers.dev` address names the setting. Each refusal, challenge and logged match is a line in the Worker's logs, under **Workers & Pages** > **internetdata** > **Logs**.
 
 ## Updating
 
