@@ -26,12 +26,5 @@
     "country": "SG",
     "rpki_status": "valid"
   },
-  "company": {
-    "name": "Linode",
-    "domain": "linode.com"
-  },
-  "hostname": "scanme.nmap.org",
-  "abuse": {
-    "email": "abuse@linode.com"
-  }
+  "hostname": "scanme.nmap.org"
 }

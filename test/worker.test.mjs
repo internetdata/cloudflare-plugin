@@ -23,7 +23,8 @@ const wrangler = await readFile(new URL('../wrangler.jsonc', import.meta.url), '
 const compatibilityDate = /"compatibility_date":\s*"([^"]+)"/.exec(wrangler)[1];
 
 // Answers as the API serves them: a paid plan's for a VPN server, and the free plan's, which has no
-// is_hosting, no bot detail and no network type. Each other answer is the paid one with every flag off but its own.
+// is_hosting, no bot detail, no network type, no company and no abuse contact. Each other answer is the
+// paid one with every flag off but its own.
 const PAID = JSON.parse(await readFile(new URL('./fixtures/paid.json', import.meta.url), 'utf8'));
 const FREE = JSON.parse(await readFile(new URL('./fixtures/free.json', import.meta.url), 'utf8'));
 const NEUTRAL = Object.fromEntries(Object.entries(PAID).map(([k, v]) => {
