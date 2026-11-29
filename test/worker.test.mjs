@@ -52,6 +52,9 @@ const ANSWERS = {
 };
 // Googlebot's network, vouched for, from an address the stub's agent check does not bear Googlebot out on.
 ANSWERS['66.249.66.2'] = { ...ANSWERS[CRAWLER], ip: '66.249.66.2' };
+// Past its organization's lookups with every field, a key gets the basics and cap_reached.
+const CAPPED = '45.33.32.159';
+ANSWERS[CAPPED] = { ...FREE, ip: CAPPED, cap_reached: true };
 
 let stub = freshStub();
 function freshStub() {
@@ -322,6 +325,24 @@ describe('signals', () => {
         assert.equal((await visit(mf, '45.33.32.158')).response.status, 403);
         assert.ok(logs.some((line) => line.includes('BLOCK names hosting, which your plan does not answer (isHosting)')),
             logs.join('\n'));
+    });
+
+    test('a capped answer lets the visitor through, said at error level', async () => {
+        stub = freshStub();
+        const logs = [];
+        const mf = await worker({ BLOCK: 'vpn' }, { handleStructuredLogs: (log) => logs.push(log) });
+        const { response, origin } = await visit(mf, CAPPED);
+        assert.equal(response.status, 200);
+        assert.equal(forwarded(origin).error, 'quota_exceeded');
+        assert.equal(forwarded(origin).result, undefined);
+        assert.ok(logs.some((log) => log.level === 'error' && log.message.includes('[internetdata]')
+            && log.message.includes('quota_exceeded')), JSON.stringify(logs));
+    });
+
+    test('FAIL_CLOSED refuses a capped answer', async () => {
+        stub = freshStub();
+        const mf = await worker({ BLOCK: 'vpn', FAIL_CLOSED: 'true' });
+        assert.notEqual((await visit(mf, CAPPED)).response.status, 200);
     });
 
     test('a free answer without the network\'s type is still read', async () => {
