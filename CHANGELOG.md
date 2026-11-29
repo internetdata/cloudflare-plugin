@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.1.5 - 2026-11-29
+
+### Fixes
+
+- Bundle @internetdata/internetdata 3.0.0: a capped lookup lets the visitor through, said at error level ([`a812138`](https://github.com/internetdata/cloudflare-plugin/commit/a812138c98e654f360786ef84fc8423c97e6a6dc))
+- Keep a capped answer a minute by cap_reached alone ([`1bf8af7`](https://github.com/internetdata/cloudflare-plugin/commit/1bf8af73f97595443714b32f47c0431d73876161))
+
 ## 1.1.4 - 2026-11-29
 
 ### Fixes
