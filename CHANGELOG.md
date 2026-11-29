@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.1.4 - 2026-11-29
+
+### Fixes
+
+- Bundle @internetdata/internetdata 2.21.0, which reads an answer without a company ([`82d5576`](https://github.com/internetdata/cloudflare-plugin/commit/82d5576bd381d0aa932152c041b099e7599c3462))
+
 ## 1.1.3 - 2026-11-28
 
 ### Fixes
