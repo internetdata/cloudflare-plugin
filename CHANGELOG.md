@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.1.9 - 2026-12-03
+
+### Fixes
+
+- README: the free plan's answer, with a key or without, lacks the paid signals ([`a43d48c`](https://github.com/internetdata/cloudflare-plugin/commit/a43d48cbce005a34cc35d3e368be39d36acbbb6c))
+
 ## 1.1.8 - 2026-12-03
 
 ### Fixes
