@@ -52,7 +52,7 @@ const ANSWERS = {
 };
 // Googlebot's network, vouched for, from an address the stub's agent check does not bear Googlebot out on.
 ANSWERS['66.249.66.2'] = { ...ANSWERS[CRAWLER], ip: '66.249.66.2' };
-// Past its organization's lookups with every field, a key gets the basics and cap_reached.
+// Past its organization's quota, a key gets the basics and cap_reached.
 const CAPPED = '45.33.32.159';
 ANSWERS[CAPPED] = { ...FREE, ip: CAPPED, cap_reached: true };
 
