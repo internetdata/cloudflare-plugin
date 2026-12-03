@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.1.10 - 2026-12-03
+
+### Fixes
+
+- README: a lookup past the organization's quota lets the visitor through ([`1779938`](https://github.com/internetdata/cloudflare-plugin/commit/17799389f0df3301fb702114434973620df627df))
+
 ## 1.1.9 - 2026-12-03
 
 ### Fixes
