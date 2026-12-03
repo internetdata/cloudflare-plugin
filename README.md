@@ -74,7 +74,7 @@ Your API key is the secret `INTERNETDATA_API_KEY`. The deploy asks for it, and y
 
 A visitor from a country `BLOCK_COUNTRIES` names, or one `ALLOW_COUNTRIES` leaves out, matches `country`, on every plan. A visitor whose country isn't known matches neither list.
 
-A free key's full answers cover every signal. Any other answer from the [free plan](https://internetdata.io/pricing) lacks the signals the table lists under a paid plan, so those never match, and the Worker logs that once. A privacy relay is judged as a relay alone, even where it runs on a hosting network.
+An answer from the [free plan](https://internetdata.io/pricing), with a free key or without one, lacks the signals the table lists under a paid plan, so those never match, and the Worker logs that once. A privacy relay is judged as a relay alone, even where it runs on a hosting network.
 
 **Search engines' crawlers are never refused.** On a paid plan, an address whose bot operator vouches for it, such as Googlebot's, passes whatever it matched. The free plan's answer doesn't say which addresses bots use, so there the country lists can refuse a crawler too.
 

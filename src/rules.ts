@@ -82,8 +82,8 @@ export function judge(
     return { matched: signals.length > 0, signals: signals };
 }
 
-// Whether the crawler claimed is one this address does not bear out. A verdict comes with a paid plan or a
-// free key's full answers, never a bogon's; a vouched-for address never inherits an earlier claim's.
+// Whether the crawler claimed is one this address does not bear out. A verdict comes with a paid plan, never
+// a bogon's; a vouched-for address never inherits an earlier claim's.
 function spoofed(
     result: Result, claim: Claim | undefined, vouched: boolean, warn: (message: string) => void,
 ): boolean {
@@ -102,7 +102,7 @@ function spoofed(
 
 /**
  * One signal's condition for this answer, or null where it cannot apply. Hosting is `is_hosting` alone,
- * which a paid plan or a free key's full answers carry: an answer without it has no network type to stand
+ * which a paid plan carries: an answer without it has no network type to stand
  * in. A relay is judged as a relay alone: iCloud Private Relay and company gateways run on hosting
  * networks.
  */

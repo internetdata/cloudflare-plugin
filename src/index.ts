@@ -138,7 +138,7 @@ function runtimeFor(env: Env): Runtime {
         const spoofed = settings.block.includes('spoofed');
         const core = createCore<Request>({
             client: client, timeoutMs: settings.timeoutMs, retries: 0, onWarn: warn,
-            // A capped answer, past the organization's lookups with every field, lets the visitor through: said
+            // A capped answer, past the organization's quota, lets the visitor through: said
             // at error level, once a minute at most.
             onError: (message) => console.error(`[internetdata] ${message}`),
             allowBots: spoofed, onMissingField: 'ignore',
