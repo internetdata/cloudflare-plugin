@@ -70,6 +70,7 @@ Your API key is the secret `INTERNETDATA_API_KEY`. The deploy asks for it, and y
 | `resproxy` | Home connections rented out as proxies | A paid plan |
 | `mobproxy` | Phone connections rented out as proxies, whose addresses carriers share with ordinary customers | A paid plan |
 | `dcproxy` | Proxies running in datacenters | A paid plan |
+| `ispproxy` | Proxies running in datacenters on address space an internet service provider registers or announces, which look like home connections to a lookup that reads only the network | A paid plan |
 | `spoofed` | A client whose `User-Agent` names a crawler, such as Googlebot, from an address that crawler doesn't use | A paid plan |
 
 A visitor from a country `BLOCK_COUNTRIES` names, or one `ALLOW_COUNTRIES` leaves out, matches `country`, on every plan. A visitor whose country isn't known matches neither list.

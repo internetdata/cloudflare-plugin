@@ -34,6 +34,7 @@ const NEUTRAL = Object.fromEntries(Object.entries(PAID).map(([k, v]) => {
     return [k, Array.isArray(v) ? [] : (v !== null && typeof v === 'object' && !['location', 'asn', 'company',
         'abuse'].includes(k) ? {} : v)];
 }));
+const ISP_PROXY = '45.33.32.160';
 const ANSWERS = {
     [VPN]: PAID,
     [CLEAN]: { ...NEUTRAL, ip: CLEAN, is_resproxy: true, resproxy: { provider: 'example', hits: 5 } },
@@ -49,6 +50,10 @@ const ANSWERS = {
     // An answer with the network's type and no is_hosting: hosting is read off is_hosting alone.
     '45.33.32.157': { ...FREE, ip: '45.33.32.157', asn: { ...FREE.asn, type: 'hosting' } },
     '45.33.32.158': { ...NEUTRAL, ip: '45.33.32.158', is_hosting: true },
+    [ISP_PROXY]: {
+        ...NEUTRAL, ip: ISP_PROXY, is_ispproxy: true,
+        ispproxy: { provider: 'example', provider_name: 'Example', confidence: 'high', first_seen: '2026-11-20', last_seen: '2026-12-04' },
+    },
 };
 // Googlebot's network, vouched for, from an address the stub's agent check does not bear Googlebot out on.
 ANSWERS['66.249.66.2'] = { ...ANSWERS[CRAWLER], ip: '66.249.66.2' };
@@ -297,6 +302,16 @@ describe('signals', () => {
         assert.equal((await visit(at, CLEAN)).response.status, 403);
         const above = await worker({ BLOCK: 'resproxy', PROXY_MIN_HITS: '6' });
         assert.equal((await visit(above, CLEAN)).response.status, 200);
+    });
+
+    test('an ISP proxy is its own signal, which PROXY_MIN_HITS leaves alone', async () => {
+        stub = freshStub();
+        const isp = await worker({ BLOCK: 'ispproxy', PROXY_MIN_HITS: '50' });
+        assert.equal((await visit(isp, ISP_PROXY)).response.status, 403);
+        const logged = await worker({ BLOCK: 'ispproxy', ACTION: 'log' });
+        assert.deepEqual(forwarded((await visit(logged, ISP_PROXY)).origin).signals, ['ispproxy']);
+        const dc = await worker({ BLOCK: 'dcproxy' });
+        assert.equal((await visit(dc, ISP_PROXY)).response.status, 200);
     });
 
     test('a verified bot is never refused, even on a hosting network', async () => {
