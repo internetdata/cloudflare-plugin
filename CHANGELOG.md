@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.2.0 - 2026-12-05
+
+### Features
+
+- Signals: ispproxy, a proxy in a datacenter on an ISP's address space ([`f79a2a2`](https://github.com/internetdata/cloudflare-plugin/commit/f79a2a2456cb0b8941b03a6f7b2766396d73b49b))
+- Bundle @internetdata/internetdata 3.3.0 ([`9334d77`](https://github.com/internetdata/cloudflare-plugin/commit/9334d770858d35898a1443d8aeec43a88d665486))
+
 ## 1.1.10 - 2026-12-03
 
 ### Fixes
