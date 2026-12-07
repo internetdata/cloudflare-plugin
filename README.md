@@ -7,6 +7,8 @@ The official [InternetData](https://internetdata.io) Worker for Cloudflare passe
 
 Cloudflare already tells your site where a visitor is. This Worker adds who is behind the address, from InternetData's data: the company and the type of network it belongs to, and whether it's a VPN, proxy, Tor or hosting address, which Cloudflare keeps for its Enterprise plan. It works in front of any site behind Cloudflare, whatever runs it.
 
+![The Worker deployed with the Deploy to Cloudflare button and a rule allowing the US alone, routed in front of example.com, then a visitor on a VPN in the Netherlands refused and let in from a US home address](https://raw.githubusercontent.com/internetdata/cloudflare-plugin/main/assets/demo.gif)
+
 ## Getting Started
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/internetdata/cloudflare-plugin)
