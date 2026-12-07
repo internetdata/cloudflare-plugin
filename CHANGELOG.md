@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.2.2 - 2026-12-07
+
+### Fixes
+
+- README: a loop of the Worker deployed, routed and refusing by country ([`8a38bd5`](https://github.com/internetdata/cloudflare-plugin/commit/8a38bd50b950f21ea2b13e6fb3c2da7e4fce050f))
+
 ## 1.2.1 - 2026-12-06
 
 ### Fixes
