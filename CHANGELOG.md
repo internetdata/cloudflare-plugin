@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.2.5 - 2026-12-09
+
+### Fixes
+
+- Build with wrangler 4.170.0 ([`dc049a9`](https://github.com/internetdata/cloudflare-plugin/commit/dc049a9b0fd59856b120a2b182efd3667ee534d2))
+
 ## 1.2.4 - 2026-12-08
 
 ### Fixes
