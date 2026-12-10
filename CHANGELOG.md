@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.2.6 - 2026-12-10
+
+### Fixes
+
+- Take the lint tools' minimatch fix ([`75bb170`](https://github.com/internetdata/cloudflare-plugin/commit/75bb1707fd7a8d810aec345b69928477609ccf7b))
+
 ## 1.2.5 - 2026-12-09
 
 ### Fixes
