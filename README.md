@@ -1,9 +1,9 @@
-# [<img src="https://s3.internetdata.io/internetdata-public/brand/mark.svg" alt="InternetData" height="28"/>](https://internetdata.io/) InternetData Cloudflare Worker
+# [<img src="https://s3.internetdata.io/internetdata-public/brand/mark.svg" alt="InternetData" height="28"/>](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=cloudflare-plugin) InternetData Cloudflare Worker
 
 [![release](https://img.shields.io/github/v/release/internetdata/cloudflare-plugin)](CHANGELOG.md)
 [![license](https://img.shields.io/github/license/internetdata/cloudflare-plugin)](LICENSE)
 
-The official [InternetData](https://internetdata.io) Worker for Cloudflare passes each visitor's IP data to your site from Cloudflare's edge, on any plan, and can block or challenge visitors by country, network and privacy signals.
+The official [InternetData](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=cloudflare-plugin) Worker for Cloudflare passes each visitor's IP data to your site from Cloudflare's edge, on any plan, and can block or challenge visitors by country, network and privacy signals.
 
 Cloudflare already tells your site where a visitor is. This Worker adds who is behind the address, from InternetData's data: the company and the type of network it belongs to, and whether it's a VPN, proxy, Tor or hosting address, which Cloudflare keeps for its Enterprise plan. It works in front of any site behind Cloudflare, whatever runs it.
 
@@ -13,7 +13,7 @@ Cloudflare already tells your site where a visitor is. This Worker adds who is b
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/internetdata/cloudflare-plugin)
 
-1. Create an API key in the [InternetData console](https://app.internetdata.io). An account is free, and so is the plan it starts on.
+1. Create an API key in the [InternetData console](https://app.internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=cloudflare-plugin). An account is free, and so is the plan it starts on.
 2. Click **Deploy to Cloudflare** above. Cloudflare copies this repository into your GitHub or GitLab account, asks for your API key, and deploys the Worker.
 3. Open the Worker's `workers.dev` address, which the deploy shows. The page there says whether your key works and what the Worker makes of your own connection.
 4. Put the Worker in front of your site. In the Cloudflare dashboard, open **Workers & Pages**, select **internetdata**, then **Settings** > **Domains & Routes** > **Add** > **Route**. Pick your zone, enter `example.com/*` with your own domain, and select **Add route**; a site on subdomains too takes a second route, `*.example.com/*`. The Worker sees only traffic whose DNS record is proxied through Cloudflare, the orange cloud.
@@ -77,7 +77,7 @@ Your API key is the secret `INTERNETDATA_API_KEY`. The deploy asks for it, and y
 
 A visitor from a country `BLOCK_COUNTRIES` names, or one `ALLOW_COUNTRIES` leaves out, matches `country`, on every plan. A visitor whose country isn't known matches neither list.
 
-An answer from the [free plan](https://internetdata.io/pricing), with a free key or without one, lacks the signals the table lists under a paid plan, so those never match, and the Worker logs that once. A privacy relay is judged as a relay alone, even where it runs on a hosting network.
+An answer from the [free plan](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=cloudflare-plugin), with a free key or without one, lacks the signals the table lists under a paid plan, so those never match, and the Worker logs that once. A privacy relay is judged as a relay alone, even where it runs on a hosting network.
 
 **Search engines' crawlers are never refused.** On a paid plan, an address whose bot operator vouches for it, such as Googlebot's, passes whatever it matched. The free plan's answer doesn't say which addresses bots use, so there the country lists can refuse a crawler too.
 
@@ -137,7 +137,7 @@ There are official InternetData client libraries available for many languages in
 
 Geolocation, anonymity, ownership, network, service and domain data for any IP address, AS or domain, by API or as databases you download.
 
-[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.internetdata.io/internetdata-public/brand/logo-dark.svg"><img src="https://s3.internetdata.io/internetdata-public/brand/logo.svg" alt="InternetData" height="40"/></picture>](https://internetdata.io/)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.internetdata.io/internetdata-public/brand/logo-dark.svg"><img src="https://s3.internetdata.io/internetdata-public/brand/logo.svg" alt="InternetData" height="40"/></picture>](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=cloudflare-plugin)
 
 ## License
 
