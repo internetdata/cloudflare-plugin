@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.2.10 - 2026-12-21
+
+### Fixes
+
+- Bundle @internetdata/internetdata 3.6.1 ([`a34c862`](https://github.com/internetdata/cloudflare-plugin/commit/a34c86271757bedcd79a3ac54893b5d9d801aba2))
+  - Blocking forged crawlers now checks 25 more named crawlers.
+
 ## 1.2.9 - 2026-12-18
 
 ### Fixes
