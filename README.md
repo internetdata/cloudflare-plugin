@@ -63,7 +63,7 @@ Your API key is the secret `INTERNETDATA_API_KEY`. The deploy asks for it, and y
 
 | Signal | Matches | Plan |
 | --- | --- | --- |
-| `tor` | Tor exit and relay nodes | Every plan |
+| `tor` | Any Tor node | Every plan |
 | `relay` | iCloud Private Relay and company web gateways, mostly ordinary people | Every plan |
 | `hosting` | Servers at hosting and cloud providers, where bots and scripts run | A paid plan |
 | `smtp` | Addresses that run a mail server, which home and mobile connections can't | A paid plan |
