@@ -2,6 +2,20 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.3.0 - 2026-12-23
+
+### Features
+
+- Check images, scripts and styles as any path, since many apps answer `/login/x.css` with the page. List a folder of files in `ALLOW_PATHS` to leave it out ([`7cf35dd`](https://github.com/internetdata/cloudflare-plugin/commit/7cf35dd227307450051a2dbc70100833a46158a4))
+
+### Fixes
+
+- Keep `ALLOW_PATHS` to the folder it names: `/webhooks/..%2Fadmin` no longer passes under `/webhooks/` ([`7cf35dd`](https://github.com/internetdata/cloudflare-plugin/commit/7cf35dd227307450051a2dbc70100833a46158a4))
+- Never count a privacy relay, such as iCloud Private Relay, as a proxy ([`7cf35dd`](https://github.com/internetdata/cloudflare-plugin/commit/7cf35dd227307450051a2dbc70100833a46158a4))
+- Keep an IPv6 visitor's answer in the data center's cache, and look up when that cache fails ([`7cf35dd`](https://github.com/internetdata/cloudflare-plugin/commit/7cf35dd227307450051a2dbc70100833a46158a4))
+- Say in the log when InternetData refuses the API key, and read `UK` as `GB` in the country lists ([`7cf35dd`](https://github.com/internetdata/cloudflare-plugin/commit/7cf35dd227307450051a2dbc70100833a46158a4))
+- Build with `@internetdata/internetdata` 3.6.3 ([`7e05ead`](https://github.com/internetdata/cloudflare-plugin/commit/7e05ead8673c6c75a126a6cbaa5dc0efbc18bf3c))
+
 ## 1.2.11 - 2026-12-23
 
 ### Fixes
