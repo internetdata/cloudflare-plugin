@@ -100,13 +100,18 @@ function spoofed(
     return result.userAgent.verdict === 'spoofed';
 }
 
+// Many addresses of iCloud Private Relay and company gateways are on hosting networks or seen in proxy pools as well, so
+// neither counts against a relay: `relay` alone says what becomes of its people.
+const NOT_FOR_RELAYS: ReadonlySet<Signal> = new Set(['hosting', 'pubproxy', 'resproxy', 'mobproxy', 'dcproxy', 'ispproxy']);
+
 /**
  * One signal's condition for this answer, or null where it cannot apply. Hosting is `is_hosting` alone,
- * which a paid plan carries: an answer without it has no network type to stand
- * in. A relay is judged as a relay alone: iCloud Private Relay and company gateways run on hosting
- * networks.
+ * which a paid plan carries: an answer without it has no network type to stand in.
  */
 function termFor(signal: Signal, result: Result, minHits: number): BlockCondition | null {
+    if (result.isRelay === true && NOT_FOR_RELAYS.has(signal)) {
+        return null;
+    }
     switch (signal) {
     case 'vpn':
         return { isVpn: true };
@@ -127,9 +132,6 @@ function termFor(signal: Signal, result: Result, minHits: number): BlockConditio
     case 'ispproxy':
         return { isIspproxy: true };
     case 'hosting':
-        if (result.isRelay === true) {
-            return null;
-        }
         return { isHosting: true };
     case 'spoofed':
         return null;

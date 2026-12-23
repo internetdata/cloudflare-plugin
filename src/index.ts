@@ -6,15 +6,12 @@ import pkg from '../package.json' with { type: 'json' };
 import { edgeCachedFetch } from './cache.js';
 import { hasPass, verify, VERIFY_PATH } from './challenge.js';
 import { crawlerClaims, type Claims } from './claims.js';
-import { inRanges, parseEnv, type Env, type Settings } from './config.js';
+import { isAllowed, parseEnv, type Env, type Settings } from './config.js';
 import { challengePage, refusal, setupPage } from './pages.js';
 import { judge, type Claim, type Verdict } from './rules.js';
 
 /** The request header each answer reaches your site on. */
 const RECORD_HEADER = 'X-InternetData';
-
-// What a page loads by the dozen. A visitor refused the page gets nothing from these alone.
-const STATIC = /\.(?:css|js|mjs|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot|mp4|webm|mp3)$/i;
 
 const USER_AGENT = `internetdata-cloudflare/${pkg.version}`;
 
@@ -69,10 +66,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
         const outcome = await verify(request, ip, turnstile.secretKey);
         return outcome.passed ? outcome.response : challengePage(request, ip, turnstile.siteKey, outcome.back);
     }
-    if (unchecked(request, url, ip, settings)) {
+    if (request.method === 'OPTIONS' || isAllowed(settings, ip, request.url)) {
         return forward(request, undefined);
     }
-    const { lookup, claim } = await classify(runtime, request, ip);
+    const { lookup, claim } = runtime.failures.get(ip) ?? await classify(runtime, request, ip);
+    if (lookup.error !== undefined) {
+        runtime.failures.keep(ip, { lookup: lookup });
+        if (lookup.error.kind === 'unauthorized' || lookup.error.kind === 'forbidden') {
+            warn(`InternetData refuses this API key (${lookup.error.kind}), so until it's changed ` +
+                (settings.failClosed ? 'every visitor is refused' : 'every visitor is let through unchecked'));
+        }
+    }
     const verdict = judge(lookup, settings, warn, claim);
     const forwarding = settings.forward;
     if (!verdict.matched) {
@@ -102,14 +106,39 @@ interface Ready {
     core: Core<Request>;
     /** Present while `BLOCK` names `spoofed`. */
     claims?: Claims;
+    failures: Failures;
     warn: (message: string) => void;
 }
 
 const ENV_NAMES: (keyof Env)[] = [
-    'INTERNETDATA_API_KEY', 'INTERNETDATA_BASE_URL', 'BLOCK', 'ACTION', 'PROXY_MIN_HITS', 'ALLOW_IPS',
+    'INTERNETDATA_API_KEY', 'INTERNETDATA_BASE_URL', 'BLOCK', 'BLOCK_COUNTRIES', 'ALLOW_COUNTRIES', 'ACTION', 'PROXY_MIN_HITS', 'ALLOW_IPS',
     'ALLOW_PATHS', 'BLOCK_MESSAGE', 'TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY', 'FAIL_CLOSED', 'FORWARD',
     'TIMEOUT_MS', 'CACHE_TTL',
 ];
+
+// A page's files each come through the Worker, so while the API is down one failed lookup stands for an address this long.
+const FAILURE_LIFE_MS = 10_000;
+const FAILURES_KEPT = 1000;
+
+class Failures {
+    readonly #kept = new Map<string, { until: number; seen: { lookup: Lookup } }>();
+
+    get(ip: string | undefined): { lookup: Lookup; claim?: Claim } | undefined {
+        const entry = ip === undefined ? undefined : this.#kept.get(ip);
+        return entry !== undefined && entry.until > Date.now() ? entry.seen : undefined;
+    }
+
+    // The first failure's time stands, so an address is asked about again once it's over.
+    keep(ip: string | undefined, seen: { lookup: Lookup }): void {
+        if (ip === undefined || this.get(ip) !== undefined) {
+            return;
+        }
+        if (this.#kept.size >= FAILURES_KEPT) {
+            this.#kept.clear();
+        }
+        this.#kept.set(ip, { until: Date.now() + FAILURE_LIFE_MS, seen: seen });
+    }
+}
 
 let memo: { key: string; runtime: Runtime } | undefined;
 
@@ -130,7 +159,7 @@ function runtimeFor(env: Env): Runtime {
             apiKey: settings.apiKey,
             baseUrl: settings.baseUrl,
             cache: settings.cacheTtl === 0 ? false : { ttlMs: settings.cacheTtl * 1000 },
-            fetch: tagged(edgeCachedFetch(settings.apiKey, settings.cacheTtl)),
+            fetch: tagged(edgeCachedFetch(settings.apiKey, settings.cacheTtl, warn)),
             retries: 0,
             timeoutMs: settings.timeoutMs,
         });
@@ -144,10 +173,10 @@ function runtimeFor(env: Env): Runtime {
             allowBots: spoofed, onMissingField: 'ignore',
         }, clientIp, (request) => sentAgents.get(request));
         const claims = spoofed
-            ? crawlerClaims(settings.apiKey, settings.baseUrl ?? DEFAULT_BASE_URL, settings.cacheTtl)
+            ? crawlerClaims(settings.apiKey, settings.baseUrl ?? DEFAULT_BASE_URL, settings.cacheTtl, warn)
             : undefined;
         runtime = {
-            ok: true, settings: settings, client: client, core: core, warn: warn,
+            ok: true, settings: settings, client: client, core: core, failures: new Failures(), warn: warn,
             ...(claims === undefined ? {} : { claims: claims }),
         };
     }
@@ -254,13 +283,6 @@ function describe(err: unknown): string {
         }
     }
     return String(err);
-}
-
-function unchecked(request: Request, url: URL, ip: string | undefined, settings: Settings): boolean {
-    return request.method === 'OPTIONS'
-        || STATIC.test(url.pathname)
-        || settings.allowPaths.some((prefix) => url.pathname.startsWith(prefix))
-        || (ip !== undefined && inRanges(ip, settings.allowIps));
 }
 
 function record(lookup: Lookup, verdict: Verdict, challenge?: 'passed'): ForwardedRecord {

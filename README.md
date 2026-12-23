@@ -49,7 +49,7 @@ Every setting has a default, so the deploy asks only for your API key. To change
 | `ACTION` | `block` | `block` refuses a visitor who matches, `challenge` asks them for a Turnstile check, and `log` lets them through marked |
 | `PROXY_MIN_HITS` | `1` | How many times an address must have been seen in a residential, mobile or datacenter proxy pool before those signals count |
 | `ALLOW_IPS` | | Addresses and ranges never checked, such as `203.0.113.7, 2001:db8::/32` |
-| `ALLOW_PATHS` | | Path prefixes never checked, such as `/webhooks/, /robots.txt` |
+| `ALLOW_PATHS` | | Path prefixes never checked, such as `/webhooks/, /assets/, /robots.txt` |
 | `BLOCK_MESSAGE` | | The sentence a refused visitor reads, in place of one naming what was found |
 | `TURNSTILE_SITE_KEY` | | Your Turnstile widget's site key, for `challenge` |
 | `FAIL_CLOSED` | `false` | `true` refuses visitors while the API can't be reached |
@@ -66,20 +66,20 @@ Your API key is the secret `INTERNETDATA_API_KEY`. The deploy asks for it, and y
 | `tor` | Any Tor node | Every plan |
 | `relay` | iCloud Private Relay and company web gateways, mostly ordinary people | Every plan |
 | `hosting` | Servers at hosting and cloud providers, where bots and scripts run | A paid plan |
-| `smtp` | Addresses that run a mail server, which home and mobile connections can't | A paid plan |
+| `smtp` | Addresses that run a mail server, which home and mobile connections can't | A paid plan that includes it |
 | `vpn` | Commercial and self-hosted VPN servers | A paid plan |
-| `pubproxy` | Open proxies anyone can connect through | A paid plan |
-| `resproxy` | Home connections rented out as proxies | A paid plan |
-| `mobproxy` | Phone connections rented out as proxies, whose addresses carriers share with ordinary customers | A paid plan |
-| `dcproxy` | Proxies running in datacenters | A paid plan |
-| `ispproxy` | Proxies running in datacenters on address space an internet service provider registers or announces, which look like home connections to a lookup that reads only the network | A paid plan |
-| `spoofed` | A client whose `User-Agent` names a crawler, such as Googlebot, from an address that crawler doesn't use | A paid plan |
+| `pubproxy` | Open proxies anyone can connect through | A paid plan that includes it |
+| `resproxy` | Home connections rented out as proxies | A paid plan that includes it |
+| `mobproxy` | Phone connections rented out as proxies, whose addresses carriers share with ordinary customers | A paid plan that includes it |
+| `dcproxy` | Proxies running in datacenters | A paid plan that includes it |
+| `ispproxy` | Proxies running in datacenters on address space an internet service provider registers or announces, which look like home connections to a lookup that reads only the network | A paid plan that includes it |
+| `spoofed` | A client whose `User-Agent` names a crawler, such as Googlebot, from an address that crawler doesn't use | A paid plan that includes it |
 
 A visitor from a country `BLOCK_COUNTRIES` names, or one `ALLOW_COUNTRIES` leaves out, matches `country`, on every plan. A visitor whose country isn't known matches neither list.
 
-An answer from the [free plan](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=cloudflare-plugin), with a free key or without one, lacks the signals the table lists under a paid plan, so those never match, and the Worker logs that once. A privacy relay is judged as a relay alone, even where it runs on a hosting network.
+An answer from the [free plan](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=cloudflare-plugin), with a free key or without one, lacks the signals the table lists under a paid plan, so those never match, and the Worker logs that once. The pricing page says which plan answers what. A privacy relay never matches `hosting` or a proxy signal, though many of its addresses are both: `relay` alone decides about the people on it.
 
-**Search engines' crawlers are never refused.** On a paid plan, an address whose bot operator vouches for it, such as Googlebot's, passes whatever it matched. The free plan's answer doesn't say which addresses bots use, so there the country lists can refuse a crawler too.
+**Search engines' crawlers are never refused.** On a paid plan that includes it, an address whose bot operator vouches for it, such as Googlebot's, passes whatever it matched. The free plan's answer doesn't say which addresses bots use, so there the country lists can refuse a crawler too.
 
 **`spoofed` catches a forged crawler**, a scraper that calls itself Googlebot to get past rules that let crawlers in. It's off unless `BLOCK` names it. While it's on, a lookup also sends the visitor's `User-Agent` when it names a crawler, never a browser's. An address is looked up with at most four crawler agents an hour, or while its answers are cached when `CACHE_TTL` is longer, and a crawler it claims past those is judged spoofed if one before it was.
 
@@ -91,13 +91,15 @@ A Turnstile check lets a person in after proving they're a person, and stops scr
 2. Set `TURNSTILE_SITE_KEY` to the widget's site key and `ACTION` to `challenge`, as [Settings](#settings) says.
 3. Add the widget's secret key as the secret `TURNSTILE_SECRET_KEY`, under **Settings** > **Variables and Secrets** or with `npx wrangler secret put TURNSTILE_SECRET_KEY`.
 
-A visitor who matches then sees the check. Passing it sets a cookie that lets that visitor's address through for 24 hours. A request that isn't a page load, such as an API call, is refused with `403` until then.
+A visitor who matches then sees the check. Passing it sets a cookie that lets that visitor's address through for 24 hours. A request that isn't a page load, such as an API call, is refused with `403` until then. The pass is for one hostname: if your pages load files from another one the Worker runs on, such as `static.example.com`, give that hostname a route with no Worker, or those files stay refused.
 
 ## Costs and failures
 
-The Worker looks each address up at most once an hour in each Cloudflare data center, and every copy of the Worker there shares the answer. Requests for static files (`.css`, `.js`, images and fonts) and `OPTIONS` requests are passed on without a lookup. Every request on the route still counts against your Workers plan. To keep a path off the Worker altogether, such as `example.com/assets/*`, add a route for it with no Worker: the most specific route wins.
+The Worker looks each address up at most once an hour in each Cloudflare data center, and every copy of the Worker there shares the answer. A page's images, scripts and styles are checked with it, on the answer already kept for that visitor, unless `CACHE_TTL` is `0`. Only `OPTIONS` requests and what you allow skip the lookup. List a folder of files in `ALLOW_PATHS` if nothing in it needs checking. Every request on the route counts against your Workers plan. To keep a path off the Worker altogether, such as `example.com/assets/*`, add a route for it with no Worker: the most specific route wins.
 
-If the API doesn't answer within `TIMEOUT_MS`, or answers with an error, the visitor is let through and the header says why, unless `FAIL_CLOSED` is `true`. So is a lookup past your organization's quota, which the Worker also logs as an error, once a minute at most. A setting that's wrong stops the Worker checking anyone until it's fixed, and the page at its `workers.dev` address names the setting. Each refusal, challenge and logged match is a line in the Worker's logs, under **Workers & Pages** > **internetdata** > **Logs**.
+A path that looks allowed is checked anyway when a server could read it as another one: many take `/webhooks/..%2Fadmin` for `/admin`.
+
+If the API doesn't answer within `TIMEOUT_MS`, or answers with an error, the visitor is let through and the header says why, unless `FAIL_CLOSED` is `true`. So is a lookup past your organization's quota, which the Worker also logs as an error, once a minute at most. It's the same with an API key we refuse, and the Worker's logs say so. An address whose lookup failed isn't asked about again for ten seconds, so a page's files don't each wait. A setting that's wrong stops the Worker checking anyone until it's fixed, and the page at its `workers.dev` address names the setting. Each refusal, challenge and logged match is a line in the Worker's logs, under **Workers & Pages** > **internetdata** > **Logs**.
 
 ## Updating
 

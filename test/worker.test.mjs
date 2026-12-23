@@ -2,6 +2,7 @@
 // API, Turnstile and the site behind the Worker.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -13,6 +14,7 @@ const SITE = 'https://example.com';
 const SETUP = 'https://internetdata.someone.workers.dev';
 const KEY = 'test-key';
 const VPN = '185.65.134.1';
+const VPN_V6 = '2a03:1b20:3:f011::a01d';
 const CLEAN = '81.2.69.142';
 const CRAWLER = '66.249.66.1';
 const RELAY = '172.225.46.64';
@@ -55,11 +57,19 @@ const ANSWERS = {
         ispproxy: { provider: 'example', provider_name: 'Example', confidence: 'high', first_seen: '2026-11-20', last_seen: '2026-12-04' },
     },
 };
+ANSWERS[VPN_V6] = { ...ANSWERS[VPN], ip: VPN_V6 };
+ANSWERS['81.2.69.143'] = { ...ANSWERS[CLEAN], ip: '81.2.69.143' };
+const POOLED_RELAY = '146.75.128.1';
+ANSWERS[POOLED_RELAY] = {
+    ...ANSWERS[RELAY], ip: POOLED_RELAY, is_pubproxy: true, is_resproxy: true, is_mobproxy: true, is_dcproxy: true, is_ispproxy: true,
+};
 // Googlebot's network, vouched for, from an address the stub's agent check does not bear Googlebot out on.
 ANSWERS['66.249.66.2'] = { ...ANSWERS[CRAWLER], ip: '66.249.66.2' };
 // Past its organization's quota, a key gets the basics and cap_reached.
 const CAPPED = '45.33.32.159';
 ANSWERS[CAPPED] = { ...FREE, ip: CAPPED, cap_reached: true };
+
+const BUNDLE = new URL('../dist/index.js', import.meta.url).pathname;
 
 let stub = freshStub();
 function freshStub() {
@@ -89,6 +99,9 @@ async function outbound(request) {
         if (stub.apiStatus !== 200) {
             return Response.json({ rc: 'INTERNAL' }, { status: stub.apiStatus });
         }
+        if (stub.apiBody !== undefined) {
+            return new Response(stub.apiBody, { headers: { 'content-type': 'application/json' } });
+        }
         const ip = decodeURIComponent(url.pathname.slice(1));
         const answer = ANSWERS[ip];
         if (answer === undefined) {
@@ -112,7 +125,7 @@ async function outbound(request) {
         const good = form.get('response') === 'good' && form.get('secret') === 'turnstile-secret';
         return Response.json({ success: good });
     }
-    if (url.origin === SITE) {
+    if (url.host === new URL(SITE).host) {
         stub.origin.push({ path: url.pathname, headers: Object.fromEntries(request.headers) });
         return new Response(`origin ${url.pathname}`, { headers: { 'content-type': 'text/plain' } });
     }
@@ -124,10 +137,13 @@ after(async () => {
     await Promise.all(workers.map((mf) => mf.dispose()));
 });
 
-async function worker(vars = {}, options = {}) {
+// `prelude` runs in the Worker ahead of its own code.
+async function worker(vars = {}, { prelude, ...options } = {}) {
     const mf = new Miniflare(convertV4MiniflareOptions({
         modules: true,
-        scriptPath: new URL('../dist/index.js', import.meta.url).pathname,
+        ...(prelude === undefined
+            ? { scriptPath: BUNDLE }
+            : { script: `${prelude}\n${await readFile(BUNDLE, 'utf8')}` }),
         compatibilityDate: compatibilityDate,
         // A setting given as undefined is left out, as the Deploy button leaves every one but the key.
         // The lookup gets the longest wait allowed: on a busy machine a Worker's first one can take seconds, and past
@@ -333,6 +349,42 @@ describe('signals', () => {
         assert.equal((await visit(relay, RELAY)).response.status, 403);
     });
 
+    test('UK is read as GB, which is Britain\'s code', async () => {
+        stub = freshStub();
+        assert.equal((await visit(await worker({ BLOCK_COUNTRIES: 'US,uk' }), '81.2.69.160')).response.status, 403);
+    });
+
+    test('a privacy relay seen in a proxy pool is no proxy either', async () => {
+        stub = freshStub();
+        const proxies = 'hosting,pubproxy,resproxy,mobproxy,dcproxy,ispproxy';
+        assert.equal((await visit(await worker({ BLOCK: proxies }), POOLED_RELAY)).response.status, 200);
+        assert.equal((await visit(await worker({ BLOCK: `${proxies},relay` }), POOLED_RELAY)).response.status, 403);
+    });
+
+    test('a refused key is said in the log, since every visitor then goes through', async () => {
+        for (const status of [401, 403]) {
+            stub = freshStub();
+            stub.apiStatus = status;
+            const logs = [];
+            const mf = await worker({}, { handleStructuredLogs: (log) => logs.push(log.message) });
+            assert.equal((await visit(mf, VPN)).response.status, 200);
+            assert.ok(logs.some((line) => line.includes('refuses this API key') && line.includes('let through unchecked')), `${status}: ${logs.join('\n')}`);
+            const closed = await worker({ FAIL_CLOSED: 'true' }, { handleStructuredLogs: (log) => logs.push(log.message) });
+            assert.equal((await visit(closed, VPN)).response.status, 403);
+            assert.ok(logs.some((line) => line.includes('every visitor is refused')), logs.join('\n'));
+        }
+    });
+
+    test('while the API is down, a page\'s files wait on one failed lookup and not on one each', async () => {
+        stub = freshStub();
+        stub.apiStatus = 500;
+        const mf = await worker({});
+        for (let i = 0; i < 5; i++) {
+            assert.equal(forwarded((await visit(mf, VPN)).origin).error, 'server_error');
+        }
+        assert.equal(stub.lookups, 1);
+    });
+
     test('hosting is a paid answer\'s: one without is_hosting never matches it, whatever the network\'s type', async () => {
         stub = freshStub();
         const logs = [];
@@ -476,13 +528,69 @@ describe('what is never checked', () => {
         assert.equal(stub.lookups, 0);
     });
 
-    test('ALLOW_PATHS, static files and preflights cost no lookup', async () => {
+    test('ALLOW_PATHS and preflights cost no lookup', async () => {
         stub = freshStub();
-        const mf = await worker({ ALLOW_PATHS: '/webhooks/' });
+        const mf = await worker({ ALLOW_PATHS: '/webhooks/, /assets/' });
         assert.equal((await visit(mf, VPN, '/webhooks/stripe', { method: 'POST', body: '{}' })).response.status, 200);
         assert.equal((await visit(mf, VPN, '/assets/site.css')).response.status, 200);
         assert.equal((await visit(mf, VPN, '/', { method: 'OPTIONS' })).response.status, 200);
         assert.equal(stub.lookups, 0);
+    });
+
+    test('a path that ends like a static file is checked, since a site can answer it with a page', async () => {
+        stub = freshStub();
+        const mf = await worker();
+        for (const path of ['/site.css', '/index.php/x.css', '/login;x.css', '/account/x.js']) {
+            const { response, origin } = await visit(mf, VPN, path);
+            assert.equal(response.status, 403, path);
+            assert.equal(origin, undefined, path);
+        }
+    });
+
+    test('a path that a server could read as another one is no match for ALLOW_PATHS', async () => {
+        stub = freshStub();
+        const mf = await worker({ ALLOW_PATHS: '/webhooks/' });
+        for (const path of [
+            '/webhooks/..%2Fadmin', '/webhooks/..%2fadmin', '/webhooks/..;/admin', '/webhooks/..%5Cadmin',
+            '/webhooks/%2e%2e%2Fadmin', '/webhooks/..%3B/admin', '/webhooks/../admin', '/webhooks/..%252Fadmin',
+        ]) {
+            const { response, origin } = await visit(mf, VPN, path);
+            assert.equal(response.status, 403, path);
+            assert.equal(origin, undefined, path);
+        }
+        assert.equal((await visit(mf, VPN, '/webhooks/v1.2/a..b')).response.status, 200, 'dots inside a name are fine');
+        for (const path of ['/webhooks/group%2Fproject/trigger', '/webhooks/50%25-off.png', '/webhooks/100%', '/webhooks/a%3Bb']) {
+            assert.equal((await visit(mf, VPN, path)).response.status, 200, `${path} leads nowhere else`);
+        }
+    });
+
+    test('an ALLOW_PATHS entry with an escape of its own still matches', async () => {
+        stub = freshStub();
+        const mf = await worker({ ALLOW_PATHS: '/projects/group%2Fproject/' });
+        assert.equal((await visit(mf, VPN, '/projects/group%2Fproject/trigger')).response.status, 200);
+        assert.equal((await visit(mf, VPN, '/projects/group%2Fproject/..%2Fadmin')).response.status, 403);
+    });
+
+    test('ALLOW_PATHS judges the path as it was sent, which is how the site gets it', async () => {
+        stub = freshStub();
+        const mf = await worker({ ALLOW_PATHS: '/webhooks/' }, { unsafeDirectSockets: [{ host: '127.0.0.1', port: 0 }] });
+        const { hostname, port } = await mf.unsafeGetDirectURL();
+        // A client library would resolve the path before sending it.
+        const sent = (path) => new Promise((resolve, reject) => {
+            const lines = [`GET ${path} HTTP/1.1`, 'Host: example.com', `CF-Connecting-IP: ${VPN}`, 'Connection: close'];
+            const socket = connect(Number(port), hostname, () => socket.write(`${lines.join('\r\n')}\r\n\r\n`));
+            let answer = '';
+            socket.on('data', (data) => {
+                answer += data;
+            });
+            socket.on('close', () => resolve(Number(answer.split(' ')[1])));
+            socket.on('error', reject);
+        });
+        for (const path of ['/webhooks//../admin', '/webhooks//%2e%2e/admin', '/webhooks/../admin']) {
+            assert.equal(await sent(path), 403, path);
+        }
+        assert.equal(stub.lookups, 1);
+        assert.equal(await sent('/webhooks/stripe?next=/../x'), 200);
     });
 });
 
@@ -563,6 +671,80 @@ describe('caching', () => {
         } finally {
             await rm(dir, { recursive: true, force: true });
         }
+    });
+
+    test('an IPv6 visitor\'s answer is kept in the data center cache too', async () => {
+        stub = freshStub();
+        const dir = await mkdtemp(join(tmpdir(), 'cf-cache-'));
+        try {
+            const first = await worker({}, { resourcePersistencePath: dir });
+            assert.equal((await visit(first, VPN_V6)).response.status, 403);
+            const second = await worker({}, { resourcePersistencePath: dir });
+            assert.equal((await visit(second, VPN_V6)).response.status, 403);
+            assert.equal(stub.lookups, 1);
+        } finally {
+            await rm(dir, { recursive: true, force: true });
+        }
+    });
+
+    test('a 200 that is not a JSON object is never kept', async () => {
+        for (const bad of ['<html>maintenance</html>', 'null']) {
+            stub = freshStub();
+            stub.apiBody = bad;
+            const dir = await mkdtemp(join(tmpdir(), 'cf-cache-'));
+            try {
+                const first = await worker({}, { resourcePersistencePath: dir });
+                assert.notEqual(forwarded((await visit(first, VPN)).origin).error, undefined, bad);
+                stub.apiBody = undefined;
+                const second = await worker({}, { resourcePersistencePath: dir });
+                assert.equal((await visit(second, VPN)).response.status, 403, bad);
+            } finally {
+                await rm(dir, { recursive: true, force: true });
+            }
+        }
+    });
+
+    test('a cache that throws fails no lookup, a crawler\'s included', async () => {
+        const broken = `Object.defineProperty(globalThis, 'caches', { value: { default: {
+            match: async () => { throw new Error('cache down'); }, put: async () => { throw new Error('cache down'); },
+        } } });`;
+        stub = freshStub();
+        const mf = await worker({ BLOCK: 'vpn,spoofed' }, { prelude: broken });
+        assert.equal((await visit(mf, VPN)).response.status, 403);
+        const forged = await visit(mf, CLEAN, '/', { headers: { 'User-Agent': GOOGLEBOT } });
+        assert.equal(forged.response.status, 403);
+        const clean = await visit(mf, '81.2.69.143');
+        assert.equal(clean.response.status, 200);
+        assert.equal(forwarded(clean.origin).error, undefined);
+    });
+
+    test('a crawler record is never written over one the cache failed to read', async () => {
+        // The second visit's second read of the record fails, the one before it is written.
+        const failing = `const kept = new Map(); let reads = 0;
+        Object.defineProperty(globalThis, 'caches', { value: { default: {
+            match: async (key) => {
+                if (key.url.includes('/__agents/') && ++reads === 4) { throw new Error('cache down'); }
+                return kept.has(key.url) ? new Response(kept.get(key.url)) : undefined;
+            },
+            put: async (key, response) => {
+                kept.set(key.url, await response.text());
+                if (key.url.includes('/__agents/')) { console.log('record ' + kept.get(key.url)); }
+            },
+        } } });`;
+        stub = freshStub();
+        const records = [];
+        const mf = await worker({ BLOCK: 'vpn,spoofed' }, {
+            prelude: failing,
+            handleStructuredLogs: ({ message }) => {
+                if (message.startsWith('record ')) {
+                    records.push(JSON.parse(message.slice('record '.length)));
+                }
+            },
+        });
+        for (let i = 0; i < 3; i++) {
+            await visit(mf, CLEAN, '/', { headers: { 'User-Agent': `${GOOGLEBOT} ${i}` } });
+        }
+        assert.deepEqual(records.map((record) => record.agents.length), [1, 2]);
     });
 
     test('each API request names the Worker and its version', async () => {

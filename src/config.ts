@@ -136,8 +136,41 @@ export function parseEnv(env: Env): Parsed {
     };
 }
 
+// A step up or in place, with either slash and with the semicolon a Java server ends a part of a path at.
+const DOTS = /(?:^|[/\\])\.\.?(?:[/\\;]|$)/;
+
+/**
+ * Whether what follows an allowed path can lead out of it: `/webhooks/..%2Fadmin` is `/admin` to many servers, and
+ * `/webhooks/..%252Fadmin` where a proxy and an app each decode it once. An escape that hides no step is let be.
+ */
+function leadsOut(rest: string): boolean {
+    let text = rest;
+    for (let round = 0; round < 4; round++) {
+        if (DOTS.test(text)) {
+            return true;
+        }
+        const decoded = text.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+        if (decoded === text) {
+            return false;
+        }
+        text = decoded;
+    }
+    return true;
+}
+
+/**
+ * Whether `ALLOW_IPS` or `ALLOW_PATHS` keeps a request to `url` from being looked up. A path is judged as it was sent,
+ * which is how your site gets it: `/webhooks//../admin` parses to `/webhooks/admin`, and a server that merges slashes
+ * first reads `/admin`. What an allowed path itself holds is the owner's word, so only what follows it is judged.
+ */
+export function isAllowed(settings: Settings, ip: string | undefined, url: string): boolean {
+    const path = url.replace(/^[^:]+:\/\/[^/?#\\]*/, '').replace(/[?#].*$/s, '');
+    return settings.allowPaths.some((prefix) => path.startsWith(prefix) && !leadsOut(path.slice(prefix.length)))
+        || (ip !== undefined && inRanges(ip, settings.allowIps));
+}
+
 /** Whether an address is one of the ranges, or addresses, given. */
-export function inRanges(ip: string, ranges: (Address4 | Address6)[]): boolean {
+function inRanges(ip: string, ranges: (Address4 | Address6)[]): boolean {
     if (ranges.length === 0) {
         return false;
     }
@@ -200,7 +233,8 @@ function whole(fallback: number, min: number, max: number) {
 
 function countries() {
     return field((v, fail) => split(v).map((e) => {
-        const code = e.toUpperCase();
+        // Britain's code is GB, and UK is what people write.
+        const code = e.toUpperCase() === 'UK' ? 'GB' : e.toUpperCase();
         return /^[A-Z]{2}$/.test(code) ? code : fail(`names "${e}", which is not a two-letter country code`);
     }));
 }
