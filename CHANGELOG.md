@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.2.11 - 2026-12-23
+
+### Fixes
+
+- Bundle @internetdata/internetdata 3.6.2 and build with wrangler 4.174.0 ([`7f63e10`](https://github.com/internetdata/cloudflare-plugin/commit/7f63e10ec80f340fe887356697728967a24ebc1d))
+  - Blocking forged crawlers now checks 15 more named crawlers.
+- Keep the redirect after a passed Turnstile check on the site ([`2dab6ff`](https://github.com/internetdata/cloudflare-plugin/commit/2dab6ff8ec9f9c2f66149f635ee41a78a058514a))
+  - A crafted form could send a visitor who passed the check to another site.
+
 ## 1.2.10 - 2026-12-21
 
 ### Fixes
