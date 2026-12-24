@@ -56,7 +56,12 @@ export interface Settings {
 export type Parsed = { ok: true; settings: Settings } | { ok: false; problems: string[] };
 
 const schema = z.object({
-    INTERNETDATA_API_KEY: field((v, fail) => (v === '' ? fail('is not set: add it as a secret') : v)),
+    INTERNETDATA_API_KEY: field((v, fail) => {
+        if (v === '') {
+            return fail('is not set: add it as a secret');
+        }
+        return /^[!-~]+$/.test(v) ? v : fail('holds a character no key has: copy it again from the console');
+    }),
     INTERNETDATA_BASE_URL: field((v, fail) => {
         if (v === '') {
             return undefined;

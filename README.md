@@ -95,7 +95,7 @@ A visitor who matches then sees the check. Passing it sets a cookie that lets th
 
 ## Costs and failures
 
-The Worker looks each address up at most once an hour in each Cloudflare data center, and every copy of the Worker there shares the answer. A page's images, scripts and styles are checked with it, on the answer already kept for that visitor, unless `CACHE_TTL` is `0`. Only `OPTIONS` requests and what you allow skip the lookup. List a folder of files in `ALLOW_PATHS` if nothing in it needs checking. Every request on the route counts against your Workers plan. To keep a path off the Worker altogether, such as `example.com/assets/*`, add a route for it with no Worker: the most specific route wins.
+The Worker looks each address up at most once an hour in each Cloudflare data center, and every copy of the Worker there shares the answer. A page's images, scripts and styles are checked with it, on the answer already kept for that visitor, unless `CACHE_TTL` is `0`. Only a browser's CORS preflights and what you allow skip the lookup. List a folder of files in `ALLOW_PATHS` if nothing in it needs checking. Every request on the route counts against your Workers plan. To keep a path off the Worker altogether, such as `example.com/assets/*`, add a route for it with no Worker: the most specific route wins.
 
 A path that looks allowed is checked anyway when a server could read it as another one: many take `/webhooks/..%2Fadmin` for `/admin`.
 

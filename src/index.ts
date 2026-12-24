@@ -66,7 +66,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
         const outcome = await verify(request, ip, turnstile.secretKey);
         return outcome.passed ? outcome.response : challengePage(request, ip, turnstile.siteKey, outcome.back);
     }
-    if (request.method === 'OPTIONS' || isAllowed(settings, ip, request.url)) {
+    if (isPreflight(request) || isAllowed(settings, ip, request.url)) {
         return forward(request, undefined);
     }
     const { lookup, claim } = runtime.failures.get(ip) ?? await classify(runtime, request, ip);
@@ -197,6 +197,10 @@ async function classify(
         sentAgents.set(request, planned.agent);
     }
     const lookup = await evaluate(core, request, settings.timeoutMs);
+    if (lookup.error !== undefined) {
+        // The API judged no agent, so none is counted against the address.
+        return planned.claim === undefined ? { lookup: lookup } : { lookup: lookup, claim: planned.claim };
+    }
     try {
         await claims.note(ip, planned, lookup.result?.userAgent?.verdict);
     } catch (err) {
@@ -295,12 +299,17 @@ function record(lookup: Lookup, verdict: Verdict, challenge?: 'passed'): Forward
 }
 
 /**
- * On to your site, carrying the answer. **Any copy of the header the visitor sent is deleted first**,
+ * On to your site, carrying the answer. **Any copy of the header the visitor sent is deleted first**, in any spelling a
+ * server reads as the same name (PHP and other CGI-style ones read `_` as `-`),
  * which is what lets your site trust it: otherwise a visitor could say what they liked about themselves.
  */
 function forward(request: Request, rec: ForwardedRecord | undefined): Promise<Response> {
     const headers = new Headers(request.headers);
-    headers.delete(RECORD_HEADER);
+    for (const name of [...headers.keys()]) {
+        if (name.toLowerCase().replace(/[_.]/g, '-') === RECORD_HEADER.toLowerCase()) {
+            headers.delete(name);
+        }
+    }
     if (rec !== undefined) {
         headers.set(RECORD_HEADER, asciiJson(rec));
     }
@@ -318,10 +327,19 @@ function asciiJson(value: ForwardedRecord): string {
     return out;
 }
 
-// The edge sets CF-Connecting-IP itself, replacing any a visitor sends.
+// The edge sets CF-Connecting-IP itself, replacing any a visitor sends. A zone whose Pseudo IPv4 setting overwrites headers
+// gets an IPv6 visitor's there as an address of 240.0.0.0/4, which nobody connects from, and their own beside it.
 function clientIp(request: Request): string | undefined {
-    const ip = request.headers.get('CF-Connecting-IP')?.trim();
-    return ip === undefined || ip === '' ? undefined : ip;
+    const ip = request.headers.get('CF-Connecting-IP')?.trim() ?? '';
+    const own = /^2(?:4\d|5[0-5])\./.test(ip) ? request.headers.get('CF-Connecting-IPv6')?.trim() ?? '' : '';
+    return own || ip || undefined;
+}
+
+// What a browser asks before a cross-origin request. It carries no cookie, so a visitor who passed a challenge would be
+// challenged again. Any other OPTIONS request is judged as a visit, since a site can answer one with the page.
+function isPreflight(request: Request): boolean {
+    return request.method === 'OPTIONS' && request.headers.has('Origin')
+        && request.headers.has('Access-Control-Request-Method');
 }
 
 function userAgent(request: Request): string | undefined {

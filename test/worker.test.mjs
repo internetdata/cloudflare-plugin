@@ -533,8 +533,33 @@ describe('what is never checked', () => {
         const mf = await worker({ ALLOW_PATHS: '/webhooks/, /assets/' });
         assert.equal((await visit(mf, VPN, '/webhooks/stripe', { method: 'POST', body: '{}' })).response.status, 200);
         assert.equal((await visit(mf, VPN, '/assets/site.css')).response.status, 200);
-        assert.equal((await visit(mf, VPN, '/', { method: 'OPTIONS' })).response.status, 200);
+        const preflight = { Origin: 'https://app.example', 'Access-Control-Request-Method': 'POST' };
+        assert.equal((await visit(mf, VPN, '/', { method: 'OPTIONS', headers: preflight })).response.status, 200);
         assert.equal(stub.lookups, 0);
+        assert.equal((await visit(mf, VPN, '/', { method: 'OPTIONS' })).response.status, 403, 'no preflight: a visit');
+    });
+
+    test('no copy of the header a visitor sends reaches the site, spelled as a server might read it', async () => {
+        stub = freshStub();
+        const mf = await worker({ ALLOW_PATHS: '/open/' });
+        const forged = { 'X-InternetData': '{}', X_InternetData: '{}', 'x.internetdata': '{}' };
+        const { origin } = await visit(mf, VPN, '/open/', { headers: forged });
+        assert.deepEqual(Object.keys(origin.headers).filter((name) => name.includes('internetdata')), []);
+    });
+
+    test('an IPv6 visitor is judged by their own address where Pseudo IPv4 overwrites it', async () => {
+        stub = freshStub();
+        const mf = await worker();
+        const own = { 'CF-Connecting-IPv6': VPN };
+        assert.equal((await visit(mf, '240.16.0.1', '/', { headers: own })).response.status, 403);
+        assert.equal((await visit(mf, CLEAN, '/', { headers: own })).response.status, 200, 'a forged one beside a real address');
+    });
+
+    test('a key with a stray character is named on the setup page', async () => {
+        stub = freshStub();
+        const mf = await worker({ INTERNETDATA_API_KEY: 'id_test\u200b' });
+        const response = await mf.dispatchFetch(`${SETUP}/`, { headers: { 'CF-Connecting-IP': CLEAN, ...BROWSER } });
+        assert.match(await response.text(), /INTERNETDATA_API_KEY.*copy it again/);
     });
 
     test('a path that ends like a static file is checked, since a site can answer it with a page', async () => {
