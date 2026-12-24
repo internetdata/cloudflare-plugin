@@ -63,6 +63,14 @@ const POOLED_RELAY = '146.75.128.1';
 ANSWERS[POOLED_RELAY] = {
     ...ANSWERS[RELAY], ip: POOLED_RELAY, is_pubproxy: true, is_resproxy: true, is_mobproxy: true, is_dcproxy: true, is_ispproxy: true,
 };
+// Crawlers' addresses as Google publishes them, in answers that say nothing of bots: a paid plan's without `bot`, and the
+// free plan's.
+const UNVOUCHED_CRAWLER = '66.249.66.4';
+ANSWERS[UNVOUCHED_CRAWLER] = {
+    ...Object.fromEntries(Object.entries(NEUTRAL).filter(([k]) => k !== 'bot')), ip: UNVOUCHED_CRAWLER, is_hosting: true,
+};
+const FREE_CRAWLER = '66.249.66.5';
+ANSWERS[FREE_CRAWLER] = { ...FREE, ip: FREE_CRAWLER };
 // Googlebot's network, vouched for, from an address the stub's agent check does not bear Googlebot out on.
 ANSWERS['66.249.66.2'] = { ...ANSWERS[CRAWLER], ip: '66.249.66.2' };
 // Past its organization's quota, a key gets the basics and cap_reached.
@@ -301,6 +309,7 @@ describe('countries', () => {
         assert.equal(forwarded((await visit(paid, CRAWLER)).origin).exempt, 'verified-bot');
         const free = await worker({ BLOCK: '', ALLOW_COUNTRIES: 'GB' });
         assert.equal((await visit(free, '45.33.32.156')).response.status, 403);
+        assert.equal(forwarded((await visit(free, FREE_CRAWLER)).origin).exempt, 'verified-bot');
     });
 
     test('both lists at once is a setting that is wrong', async () => {
@@ -339,6 +348,15 @@ describe('signals', () => {
         assert.equal(response.status, 200);
         assert.equal(forwarded(origin).exempt, 'verified-bot');
         assert.equal(forwarded(origin).matched, false);
+    });
+
+    test('a search engine\'s crawler passes on a plan whose answer vouches for no bot', async () => {
+        stub = freshStub();
+        const mf = await worker({ BLOCK: 'hosting' });
+        const { response, origin } = await visit(mf, UNVOUCHED_CRAWLER);
+        assert.equal(response.status, 200);
+        assert.equal(forwarded(origin).exempt, 'verified-bot');
+        assert.equal((await visit(mf, '45.33.32.158')).response.status, 403);
     });
 
     test('a privacy relay is judged as a relay alone, not as hosting', async () => {
@@ -534,9 +552,29 @@ describe('what is never checked', () => {
         assert.equal((await visit(mf, VPN, '/webhooks/stripe', { method: 'POST', body: '{}' })).response.status, 200);
         assert.equal((await visit(mf, VPN, '/assets/site.css')).response.status, 200);
         const preflight = { Origin: 'https://app.example', 'Access-Control-Request-Method': 'POST' };
-        assert.equal((await visit(mf, VPN, '/', { method: 'OPTIONS', headers: preflight })).response.status, 200);
+        const asking = await worker({ ACTION: 'challenge', TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET_KEY: 'turnstile-secret' });
+        assert.equal((await visit(asking, VPN, '/', { method: 'OPTIONS', headers: preflight })).response.status, 200);
         assert.equal(stub.lookups, 0);
-        assert.equal((await visit(mf, VPN, '/', { method: 'OPTIONS' })).response.status, 403, 'no preflight: a visit');
+        assert.equal((await visit(asking, VPN, '/', { method: 'OPTIONS' })).response.status, 403, 'no preflight: a visit');
+        assert.equal((await visit(mf, VPN, '/', { method: 'OPTIONS', headers: preflight })).response.status, 403,
+            'no challenge to pass: a visitor can write one too');
+    });
+
+    test('a request your site fails on is sent to it once', async () => {
+        stub = freshStub();
+        const prelude = `const real = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const answer = await real(request);
+    if (new URL(request.url).pathname === '/drops') {
+        throw new Error('the site hung up');
+    }
+    return answer;
+};`;
+        const mf = await worker({}, { prelude: prelude });
+        const outcome = await visit(mf, '45.33.32.156', '/drops').then((v) => v.response.status, () => 'failed');
+        assert.notEqual(outcome, 200);
+        assert.equal(stub.origin.length, 1);
     });
 
     test('no copy of the header a visitor sends reaches the site, spelled as a server might read it', async () => {
@@ -712,8 +750,8 @@ describe('caching', () => {
         }
     });
 
-    test('a 200 that is not a JSON object is never kept', async () => {
-        for (const bad of ['<html>maintenance</html>', 'null']) {
+    test('a 200 that is no lookup\'s answer is never kept', async () => {
+        for (const bad of ['<html>maintenance</html>', 'null', '{"message":"maintenance"}']) {
             stub = freshStub();
             stub.apiBody = bad;
             const dir = await mkdtemp(join(tmpdir(), 'cf-cache-'));

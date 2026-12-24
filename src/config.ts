@@ -1,6 +1,8 @@
 import { Address4, Address6 } from 'ip-address';
 import * as z from 'zod/mini';
 
+import { SEARCH_ENGINES } from './ranges.js';
+
 /**
  * What the Worker can act on: each is one member of a lookup answer. `spoofed` is the one that sends the
  * visitor's `User-Agent` with the lookup, and only while `BLOCK` names it.
@@ -172,6 +174,14 @@ export function isAllowed(settings: Settings, ip: string | undefined, url: strin
     const path = url.replace(/^[^:]+:\/\/[^/?#\\]*/, '').replace(/[?#].*$/s, '');
     return settings.allowPaths.some((prefix) => path.startsWith(prefix) && !leadsOut(path.slice(prefix.length)))
         || (ip !== undefined && inRanges(ip, settings.allowIps));
+}
+
+let searchEngines: (Address4 | Address6)[] | undefined;
+
+/** Whether Google, Bing, Apple or DuckDuckGo publishes the address as one of its crawlers'. */
+export function isSearchCrawler(ip: string): boolean {
+    searchEngines ??= SEARCH_ENGINES.flatMap((block) => parseAddress(block) ?? []);
+    return inRanges(ip, searchEngines);
 }
 
 /** Whether an address is one of the ranges, or addresses, given. */

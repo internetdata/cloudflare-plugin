@@ -4,7 +4,7 @@ import {
 } from '@internetdata/internetdata/middleware';
 import * as z from 'zod/mini';
 
-import type { Settings, Signal } from './config.js';
+import { isSearchCrawler, type Settings, type Signal } from './config.js';
 
 /** What the rules made of one request's lookup. */
 export interface Verdict {
@@ -33,8 +33,9 @@ const botAnswer = z.object({
  * Judge one lookup against the settings: each signal in BLOCK, and `country` for a visitor from a country
  * BLOCK_COUNTRIES names or ALLOW_COUNTRIES leaves out. A verified bot, one whose operator vouches for the
  * address, is never refused for what the address is: search engines' crawlers run on hosting networks and in
- * one country. `spoofed`, a visitor whose `User-Agent` names a crawler that the address does not bear out, is
- * judged from `claim` and is never spared so.
+ * one country. The answer says which address is vouched for on some plans only, so the search engines' own lists
+ * do too. `spoofed`, a visitor whose `User-Agent` names a crawler that the address does not bear out, is judged
+ * from `claim` and is never spared so.
  */
 export function judge(
     lookup: Lookup, settings: Settings, warn: (message: string) => void, claim?: Claim,
@@ -73,7 +74,7 @@ export function judge(
         signals.push('country');
     }
     const verified = vouched || result.userAgent?.verdict === 'verified';
-    if (signals.length > 0 && verified) {
+    if (signals.length > 0 && (verified || (lookup.ip !== undefined && isSearchCrawler(lookup.ip)))) {
         const left = signals.filter((signal) => signal === 'spoofed');
         return left.length > 0
             ? { matched: true, signals: left }

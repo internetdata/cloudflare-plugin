@@ -79,7 +79,7 @@ A visitor from a country `BLOCK_COUNTRIES` names, or one `ALLOW_COUNTRIES` leave
 
 An answer from the [free plan](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=cloudflare-plugin), with a free key or without one, lacks the signals the table lists under a paid plan, so those never match, and the Worker logs that once. The pricing page says which plan answers what. A privacy relay never matches `hosting` or a proxy signal, though many of its addresses are both: `relay` alone decides about the people on it.
 
-**Search engines' crawlers are never refused.** On a paid plan that includes it, an address whose bot operator vouches for it, such as Googlebot's, passes whatever it matched. The free plan's answer doesn't say which addresses bots use, so there the country lists can refuse a crawler too.
+**Search engines' crawlers are never refused.** Google, Bing, Apple and DuckDuckGo publish the addresses their crawlers use, and those pass whatever they matched, on every plan. So does any other bot whose operator vouches for its address, on a paid plan that includes it. Without one, your country lists and `hosting` can refuse such a bot.
 
 **`spoofed` catches a forged crawler**, a scraper that calls itself Googlebot to get past rules that let crawlers in. It's off unless `BLOCK` names it. While it's on, a lookup also sends the visitor's `User-Agent` when it names a crawler, never a browser's. An address is looked up with at most four crawler agents an hour, or while its answers are cached when `CACHE_TTL` is longer, and a crawler it claims past those is judged spoofed if one before it was.
 
@@ -95,7 +95,7 @@ A visitor who matches then sees the check. Passing it sets a cookie that lets th
 
 ## Costs and failures
 
-The Worker looks each address up at most once an hour in each Cloudflare data center, and every copy of the Worker there shares the answer. A page's images, scripts and styles are checked with it, on the answer already kept for that visitor, unless `CACHE_TTL` is `0`. Only a browser's CORS preflights and what you allow skip the lookup. List a folder of files in `ALLOW_PATHS` if nothing in it needs checking. Every request on the route counts against your Workers plan. To keep a path off the Worker altogether, such as `example.com/assets/*`, add a route for it with no Worker: the most specific route wins.
+The Worker looks each address up at most once an hour in each Cloudflare data center, and every copy of the Worker there shares the answer. A page's images, scripts and styles are checked with it, on the answer already kept for that visitor, unless `CACHE_TTL` is `0`. Only what you allow skips the lookup and, with `ACTION` set to `challenge`, a browser's CORS preflights, which can't carry the cookie of a passed check. List a folder of files in `ALLOW_PATHS` if nothing in it needs checking. Every request on the route counts against your Workers plan. To keep a path off the Worker altogether, such as `example.com/assets/*`, add a route for it with no Worker: the most specific route wins.
 
 A path that looks allowed is checked anyway when a server could read it as another one: many take `/webhooks/..%2Fadmin` for `/admin`.
 
