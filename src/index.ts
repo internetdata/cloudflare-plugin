@@ -41,19 +41,34 @@ export default {
     // A failure of the Worker's own never takes the site down: the visitor goes on to it. The site is asked out of the
     // catch's reach, or a request it failed on would be sent to it twice.
     fetch: async (request, env) => {
-        let answer: Response | Request;
+        let answer: Response | Onward;
         try {
             answer = await handle(request, env);
         } catch (err) {
             console.error('[internetdata] letting a request through after an error:', err);
             answer = forward(request, undefined);
         }
-        return answer instanceof Request ? fetch(answer) : answer;
+        if (answer instanceof Response) {
+            return answer;
+        }
+        const response = await fetch(answer.request);
+        if (answer.bodyless !== true) {
+            return response;
+        }
+        const bare = new Response(null, response);
+        bare.headers.delete('Content-Length');
+        return bare;
     },
 } satisfies ExportedHandler<Env>;
 
-/** What the visitor gets: an answer of the Worker's, or the request to send on to your site. */
-async function handle(request: Request, env: Env): Promise<Response | Request> {
+/** A request to send on to your site, whose answer reaches the visitor without its body when `bodyless`. */
+interface Onward {
+    request: Request;
+    bodyless?: true;
+}
+
+/** What the visitor gets: an answer of the Worker's, or your site's. */
+async function handle(request: Request, env: Env): Promise<Response | Onward> {
     const runtime = runtimeFor(env);
     const url = new URL(request.url);
     if (isSetupHost(url.hostname)) {
@@ -71,8 +86,11 @@ async function handle(request: Request, env: Env): Promise<Response | Request> {
         const outcome = await verify(request, ip, turnstile.secretKey);
         return outcome.passed ? outcome.response : challengePage(request, ip, turnstile.siteKey, outcome.back);
     }
-    if ((turnstile !== undefined && isPreflight(request)) || isAllowed(settings, ip, request.url)) {
+    if (isAllowed(settings, ip, request.url)) {
         return forward(request, undefined);
+    }
+    if (turnstile !== undefined && isPreflight(request)) {
+        return { ...forward(request, undefined), bodyless: true };
     }
     const { lookup, claim } = runtime.failures.get(ip) ?? await classify(runtime, request, ip);
     if (lookup.error !== undefined) {
@@ -201,25 +219,37 @@ async function classify(
     if (planned.agent !== undefined) {
         sentAgents.set(request, planned.agent);
     }
-    const lookup = await evaluate(core, request, settings.timeoutMs);
-    if (lookup.error !== undefined) {
-        // The API judged no agent, so none is counted against the address.
-        return planned.claim === undefined ? { lookup: lookup } : { lookup: lookup, claim: planned.claim };
-    }
-    try {
-        await claims.note(ip, planned, lookup.result?.userAgent?.verdict);
-    } catch (err) {
-        warn(`could not keep the agents an address was looked up with: ${String(err)}`);
-    }
-    return planned.claim === undefined ? { lookup: lookup } : { lookup: lookup, claim: planned.claim };
+    const lookup = await evaluate(core, request, settings.timeoutMs, async (answered) => {
+        // Where the API judged no agent, none is counted against the address.
+        if (answered.error !== undefined || answered.agentWithheld === true) {
+            return;
+        }
+        try {
+            await claims.note(ip, planned, answered.result?.userAgent?.verdict);
+        } catch (err) {
+            warn(`could not keep the agents an address was looked up with: ${String(err)}`);
+        }
+    });
+    // The core counts an agent before its lookup and the record after, so many at once, or some that failed, leave it
+    // withholding one the record has room for. It also withholds one that names its crawler past where it is cut.
+    const claim = lookup.agentWithheld === true && planned.claim?.sent === true
+        ? { sent: false, spoofedBefore: true }
+        : planned.claim;
+    return claim === undefined ? { lookup: lookup } : { lookup: lookup, claim: claim };
 }
 
 /**
- * Classify the visitor. Another request can await the lookup this one starts, so it runs to its end though this
- * visitor goes away, and the wait is bounded here too.
+ * Classify the visitor. Another request can await the lookup this one starts, so it runs to its end, `answered`
+ * included, though this visitor goes away, and the wait is bounded here too.
  */
-async function evaluate(core: Core<Request>, request: Request, timeoutMs: number): Promise<Lookup> {
-    const found = core.evaluate(request);
+async function evaluate(
+    core: Core<Request>, request: Request, timeoutMs: number,
+    answered: (lookup: Lookup) => Promise<void> = () => Promise.resolve(),
+): Promise<Lookup> {
+    const found = core.evaluate(request).then(async (lookup = { blocked: false }) => {
+        await answered(lookup);
+        return lookup;
+    });
     waitUntil(found.catch(() => undefined));
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<Lookup>((resolve) => {
@@ -230,7 +260,7 @@ async function evaluate(core: Core<Request>, request: Request, timeoutMs: number
         }), timeoutMs + 250);
     });
     try {
-        return (await Promise.race([found, late])) ?? { blocked: false };
+        return await Promise.race([found, late]);
     } finally {
         if (timer !== undefined) {
             clearTimeout(timer);
@@ -307,20 +337,20 @@ function record(lookup: Lookup, verdict: Verdict, challenge?: 'passed'): Forward
 
 /**
  * On to your site, carrying the answer. **Any copy of the header the visitor sent is deleted first**, in any spelling a
- * server reads as the same name (PHP and other CGI-style ones read `_` as `-`),
- * which is what lets your site trust it: otherwise a visitor could say what they liked about themselves.
+ * server reads as the same name (PHP reads `_` and `.` as `-`, and lighttpd every mark), which is what lets your site trust
+ * it: otherwise a visitor could say what they liked about themselves.
  */
-function forward(request: Request, rec: ForwardedRecord | undefined): Request {
+function forward(request: Request, rec: ForwardedRecord | undefined): Onward {
     const headers = new Headers(request.headers);
     for (const name of [...headers.keys()]) {
-        if (name.toLowerCase().replace(/[_.]/g, '-') === RECORD_HEADER.toLowerCase()) {
+        if (name.toLowerCase().replace(/[^a-z0-9]/g, '-') === RECORD_HEADER.toLowerCase()) {
             headers.delete(name);
         }
     }
     if (rec !== undefined) {
         headers.set(RECORD_HEADER, asciiJson(rec));
     }
-    return new Request(request, { headers: headers });
+    return { request: new Request(request, { headers: headers }) };
 }
 
 // A header value is bytes, so a city or a company named in another script travels as JSON's own escapes.
@@ -343,8 +373,8 @@ function clientIp(request: Request): string | undefined {
 }
 
 // What a browser asks before a cross-origin request. It carries no cookie, so a visitor who passed a challenge would be
-// challenged again. With no challenge it is judged as any request, since a visitor can write one and a site can answer it
-// with the page.
+// challenged again. A visitor can write one too, and a site can answer it with the page. So with no challenge it is judged
+// as any request, and under one its answer goes back without a body, which no browser reads.
 function isPreflight(request: Request): boolean {
     return request.method === 'OPTIONS' && request.headers.has('Origin')
         && request.headers.has('Access-Control-Request-Method');

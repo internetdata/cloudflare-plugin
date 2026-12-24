@@ -20,7 +20,7 @@ export interface Verdict {
 export interface Claim {
     /** Whether the lookup carried the agent, and so its verdict. */
     sent: boolean;
-    /** Whether a claim the address was looked up with earlier read spoofed. */
+    /** Whether a claim the address was looked up with earlier read spoofed, or is taken to. */
     spoofedBefore: boolean;
 }
 

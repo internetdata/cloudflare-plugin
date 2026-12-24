@@ -510,6 +510,18 @@ describe('signals', () => {
         assert.equal(stub.agentsSent.filter((agent) => agent !== null).length, 4);
     });
 
+    test('a crawler\'s agent the SDK withheld is spoofed, though none before it was judged', async () => {
+        stub = freshStub();
+        const mf = await worker({ BLOCK: 'vpn,spoofed' });
+        stub.apiDelayMs = 300;
+        const forged = (i) => visit(mf, CLEAN, '/', { headers: { 'User-Agent': `${GOOGLEBOT} ${i}` } });
+        const at = await Promise.all(Array.from({ length: 8 }, (_, i) => forged(i)));
+        assert.deepEqual(at.map((v) => v.response.status), Array(8).fill(403), 'eight at once');
+        const padded = `${'x'.repeat(1100)} ${GOOGLEBOT}`;
+        assert.equal((await visit(mf, '81.2.69.143', '/', { headers: { 'User-Agent': padded } })).response.status, 403);
+        assert.equal((await visit(mf, CRAWLER, '/', { headers: { 'User-Agent': padded } })).response.status, 200, 'vouched for');
+    });
+
     test('a vouched-for crawler past its address\'s bound is still let through', async () => {
         stub = freshStub();
         const mf = await worker({ BLOCK: 'hosting,spoofed' });
@@ -553,7 +565,8 @@ describe('what is never checked', () => {
         assert.equal((await visit(mf, VPN, '/assets/site.css')).response.status, 200);
         const preflight = { Origin: 'https://app.example', 'Access-Control-Request-Method': 'POST' };
         const asking = await worker({ ACTION: 'challenge', TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET_KEY: 'turnstile-secret' });
-        assert.equal((await visit(asking, VPN, '/', { method: 'OPTIONS', headers: preflight })).response.status, 200);
+        const passed = await visit(asking, VPN, '/', { method: 'OPTIONS', headers: preflight });
+        assert.deepEqual([passed.response.status, passed.body, passed.origin.path], [200, '', '/'], 'a page stays behind');
         assert.equal(stub.lookups, 0);
         assert.equal((await visit(asking, VPN, '/', { method: 'OPTIONS' })).response.status, 403, 'no preflight: a visit');
         assert.equal((await visit(mf, VPN, '/', { method: 'OPTIONS', headers: preflight })).response.status, 403,
@@ -580,7 +593,7 @@ globalThis.fetch = async (input, init) => {
     test('no copy of the header a visitor sends reaches the site, spelled as a server might read it', async () => {
         stub = freshStub();
         const mf = await worker({ ALLOW_PATHS: '/open/' });
-        const forged = { 'X-InternetData': '{}', X_InternetData: '{}', 'x.internetdata': '{}' };
+        const forged = { 'X-InternetData': '{}', X_InternetData: '{}', 'x.internetdata': '{}', 'x~internetdata': '{}' };
         const { origin } = await visit(mf, VPN, '/open/', { headers: forged });
         assert.deepEqual(Object.keys(origin.headers).filter((name) => name.includes('internetdata')), []);
     });
