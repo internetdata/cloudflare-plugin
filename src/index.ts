@@ -72,10 +72,6 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const { lookup, claim } = runtime.failures.get(ip) ?? await classify(runtime, request, ip);
     if (lookup.error !== undefined) {
         runtime.failures.keep(ip, { lookup: lookup });
-        if (lookup.error.kind === 'unauthorized' || lookup.error.kind === 'forbidden') {
-            warn(`InternetData refuses this API key (${lookup.error.kind}), so until it's changed ` +
-                (settings.failClosed ? 'every visitor is refused' : 'every visitor is let through unchecked'));
-        }
     }
     const verdict = judge(lookup, settings, warn, claim);
     const forwarding = settings.forward;
@@ -166,9 +162,10 @@ function runtimeFor(env: Env): Runtime {
         // allowBots is what sends the agent; the rules judge the verdict, and warn of a plan without one.
         const spoofed = settings.block.includes('spoofed');
         const core = createCore<Request>({
-            client: client, timeoutMs: settings.timeoutMs, retries: 0, onWarn: warn,
-            // A capped answer, past the organization's quota, lets the visitor through: said
-            // at error level, once a minute at most.
+            client: client, timeoutMs: settings.timeoutMs, retries: 0,
+            // The core logs a failed lookup, a refused key and a spent quota, each at most once a minute, and says
+            // what became of the visitor, which failClosed decides here as judge does below.
+            failClosed: settings.failClosed, onWarn: (message) => console.warn(message),
             onError: (message) => console.error(`[internetdata] ${message}`),
             allowBots: spoofed, onMissingField: 'ignore',
         }, clientIp, (request) => sentAgents.get(request));

@@ -368,10 +368,10 @@ describe('signals', () => {
             const logs = [];
             const mf = await worker({}, { handleStructuredLogs: (log) => logs.push(log.message) });
             assert.equal((await visit(mf, VPN)).response.status, 200);
-            assert.ok(logs.some((line) => line.includes('refuses this API key') && line.includes('let through unchecked')), `${status}: ${logs.join('\n')}`);
+            assert.ok(logs.some((line) => line.includes('the API refused this API key') && line.includes('let through')), `${status}: ${logs.join('\n')}`);
             const closed = await worker({ FAIL_CLOSED: 'true' }, { handleStructuredLogs: (log) => logs.push(log.message) });
             assert.equal((await visit(closed, VPN)).response.status, 403);
-            assert.ok(logs.some((line) => line.includes('every visitor is refused')), logs.join('\n'));
+            assert.ok(logs.some((line) => line.includes('the API refused this API key') && line.includes('This one was refused')), logs.join('\n'));
         }
     });
 
