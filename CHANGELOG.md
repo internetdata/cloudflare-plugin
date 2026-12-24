@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.3.1 - 2026-12-24
+
+### Fixes
+
+- Look up an `OPTIONS` request that is no CORS preflight, which let a refused visitor reach a site that answers one with its page ([`dfad4e9`](https://github.com/internetdata/cloudflare-plugin/commit/dfad4e9284f9f72e946fa0a15ef37450539389ee))
+- Drop a visitor's own `X_InternetData` header too, which PHP and other CGI-style servers read as `X-InternetData` ([`dfad4e9`](https://github.com/internetdata/cloudflare-plugin/commit/dfad4e9284f9f72e946fa0a15ef37450539389ee))
+- Check an IPv6 visitor by their own address where the zone's Pseudo IPv4 setting overwrites it ([`dfad4e9`](https://github.com/internetdata/cloudflare-plugin/commit/dfad4e9284f9f72e946fa0a15ef37450539389ee))
+- Name an API key with a stray character on the setup page, where it stopped every check without a word ([`dfad4e9`](https://github.com/internetdata/cloudflare-plugin/commit/dfad4e9284f9f72e946fa0a15ef37450539389ee))
+- Never count a crawler's agent against an address whose lookup failed ([`dfad4e9`](https://github.com/internetdata/cloudflare-plugin/commit/dfad4e9284f9f72e946fa0a15ef37450539389ee))
+- Log a failed lookup as well as a refused key, once a minute, and say whether the visitor was let through or refused ([`892a55c`](https://github.com/internetdata/cloudflare-plugin/commit/892a55cebff48bf0f410dd015ae7da61bbc43844))
+- Build with `@internetdata/internetdata` 3.7.0, which knows 8 more crawlers by name ([`892a55c`](https://github.com/internetdata/cloudflare-plugin/commit/892a55cebff48bf0f410dd015ae7da61bbc43844))
+
 ## 1.3.0 - 2026-12-23
 
 ### Features
