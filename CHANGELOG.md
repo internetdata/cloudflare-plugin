@@ -11,7 +11,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 ### Fixes
 
 - Send a request your site fails on to it once, not twice ([`806287b`](https://github.com/internetdata/cloudflare-plugin/commit/806287b5974c3260c42d4e3a0c156476884909d8))
-- Judge a forged crawler that sends many agents at once, hangs up before its answer, or pads its `User-Agent`: each got past `spoofed` ([`55c2c7f`](https://github.com/internetdata/cloudflare-plugin/commit/55c2c7f4f23e73422f61d42ec026360666d25860))
+- Judge a forged crawler that sends many agents at once, hangs up before its answer, or pads its `User-Agent`: each got past `spoofed` ([`55c2c7f`](https://github.com/internetdata/cloudflare-plugin/commit/55c2c7f4f23e73422f61d42ec026360666d25860)), ([`8ad57fb`](https://github.com/internetdata/cloudflare-plugin/commit/8ad57fb717c2c8a877b76e706efa86d0e99381fa))
 - Check a CORS preflight unless `ACTION` is `challenge`, since a visitor can write one and a site can answer it with its page. Under `challenge` your site's answer to one goes back without its body ([`806287b`](https://github.com/internetdata/cloudflare-plugin/commit/806287b5974c3260c42d4e3a0c156476884909d8)), ([`55c2c7f`](https://github.com/internetdata/cloudflare-plugin/commit/55c2c7f4f23e73422f61d42ec026360666d25860))
 - Drop a visitor's own copy of the `X-InternetData` header with any mark in place of its dash, which servers such as lighttpd read as the same name ([`55c2c7f`](https://github.com/internetdata/cloudflare-plugin/commit/55c2c7f4f23e73422f61d42ec026360666d25860))
 - Take `@internetdata/internetdata` 3.8.0 ([`55c2c7f`](https://github.com/internetdata/cloudflare-plugin/commit/55c2c7f4f23e73422f61d42ec026360666d25860))
