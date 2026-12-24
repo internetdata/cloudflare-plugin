@@ -517,9 +517,21 @@ describe('signals', () => {
         const forged = (i) => visit(mf, CLEAN, '/', { headers: { 'User-Agent': `${GOOGLEBOT} ${i}` } });
         const at = await Promise.all(Array.from({ length: 8 }, (_, i) => forged(i)));
         assert.deepEqual(at.map((v) => v.response.status), Array(8).fill(403), 'eight at once');
-        const padded = `${'x'.repeat(1100)} ${GOOGLEBOT}`;
-        assert.equal((await visit(mf, '81.2.69.143', '/', { headers: { 'User-Agent': padded } })).response.status, 403);
-        assert.equal((await visit(mf, CRAWLER, '/', { headers: { 'User-Agent': padded } })).response.status, 200, 'vouched for');
+        const padded = { 'User-Agent': `${'x'.repeat(1100)} ${GOOGLEBOT}` };
+        assert.equal((await visit(mf, '81.2.69.143', '/', { headers: padded })).response.status, 403);
+        assert.equal((await visit(mf, CRAWLER, '/', { headers: padded })).response.status, 200, 'vouched for');
+        assert.equal((await visit(mf, '45.33.32.156', '/', { headers: padded })).response.status, 200, 'a plan with no verdict');
+    });
+
+    test('a crawler\'s agent the SDK withheld passes once one of its address\'s was judged and none was spoofed', async () => {
+        stub = freshStub();
+        const mf = await worker({ BLOCK: 'spoofed' });
+        const claims = (name) => visit(mf, CLEAN, '/', { headers: { 'User-Agent': `${name} (compatible; monitor-bot)` } });
+        assert.equal((await claims('first')).response.status, 200);
+        stub.apiDelayMs = 300;
+        const at = await Promise.all(Array.from({ length: 8 }, (_, i) => claims(`next ${i}`)));
+        assert.deepEqual(at.map((v) => v.response.status), Array(8).fill(200));
+        assert.equal(stub.agentsSent.filter((agent) => agent !== null).length, 4, 'the SDK withheld the rest');
     });
 
     test('a vouched-for crawler past its address\'s bound is still let through', async () => {

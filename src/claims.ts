@@ -9,6 +9,9 @@ import type { Claim } from './rules.js';
  */
 const AGENTS_TTL_S = 3600;
 
+// The SDK's core reads this much of an agent, and sends none that names its crawler only past it.
+const AGENT_BYTES = 1024;
+
 /** What one request's `User-Agent` comes to while `BLOCK` names `spoofed`. */
 export interface Planned {
     /** The agent the lookup carries, absent for a browser and past the address's bound. */
@@ -17,6 +20,8 @@ export interface Planned {
     claim?: Claim;
     /** The agent's digest, kept with its address once the lookup is answered. */
     tag?: string;
+    /** Set where no agent of the address has been judged yet. */
+    first?: boolean;
 }
 
 /** The crawler agents each address was looked up with, kept beside the answers in the data center. */
@@ -35,7 +40,8 @@ const NOTHING: Seen = { agents: [], spoofed: false };
 /**
  * Only a crawler's agent rides a lookup, and one address is looked up with at most
  * {@link MAX_AGENTS_PER_ADDRESS} of them for `ttlS` seconds, an hour at least. Past that, a claim is judged
- * spoofed where one of the address's earlier ones was.
+ * spoofed where one of the address's earlier ones was. An agent that names its crawler past what the core reads
+ * is never sent.
  */
 export function crawlerClaims(
     apiKey: string, baseUrl: string, ttlS: number, warn: (message: string) => void,
@@ -51,13 +57,20 @@ export function crawlerClaims(
             if (userAgent === undefined || !namesCrawler(userAgent)) {
                 return {};
             }
+            const head = new TextEncoder().encode(userAgent).subarray(0, AGENT_BYTES);
+            if (!namesCrawler(new TextDecoder().decode(head))) {
+                return { claim: { sent: false, spoofedBefore: false, unjudged: true } };
+            }
             if (ip === undefined) {
                 return { agent: userAgent, claim: { sent: true, spoofedBefore: false } };
             }
             const tag = await digest(userAgent);
             const seen = await read(await keyOf(ip), warn) ?? NOTHING;
             if (seen.agents.includes(tag) || seen.agents.length < MAX_AGENTS_PER_ADDRESS) {
-                return { agent: userAgent, tag: tag, claim: { sent: true, spoofedBefore: seen.spoofed } };
+                return {
+                    agent: userAgent, tag: tag, first: seen.agents.length === 0,
+                    claim: { sent: true, spoofedBefore: seen.spoofed },
+                };
             }
             return { claim: { sent: false, spoofedBefore: seen.spoofed } };
         },

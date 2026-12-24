@@ -231,26 +231,24 @@ async function classify(
         }
     });
     // The core counts an agent before its lookup and the record after, so many at once, or some that failed, leave it
-    // withholding one the record has room for. It also withholds one that names its crawler past where it is cut.
+    // withholding one the record has room for.
     const claim = lookup.agentWithheld === true && planned.claim?.sent === true
-        ? { sent: false, spoofedBefore: true }
+        ? { sent: false, spoofedBefore: planned.claim.spoofedBefore, unjudged: planned.first === true }
         : planned.claim;
     return claim === undefined ? { lookup: lookup } : { lookup: lookup, claim: claim };
 }
 
 /**
  * Classify the visitor. Another request can await the lookup this one starts, so it runs to its end, `answered`
- * included, though this visitor goes away, and the wait is bounded here too.
+ * included, though this visitor goes away, and the wait for it is bounded here too.
  */
 async function evaluate(
     core: Core<Request>, request: Request, timeoutMs: number,
     answered: (lookup: Lookup) => Promise<void> = () => Promise.resolve(),
 ): Promise<Lookup> {
-    const found = core.evaluate(request).then(async (lookup = { blocked: false }) => {
-        await answered(lookup);
-        return lookup;
-    });
-    waitUntil(found.catch(() => undefined));
+    const found = core.evaluate(request).then((lookup) => lookup ?? { blocked: false });
+    const noted = found.then(answered);
+    waitUntil(noted.catch(() => undefined));
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<Lookup>((resolve) => {
         timer = setTimeout(() => resolve({
@@ -260,7 +258,11 @@ async function evaluate(
         }), timeoutMs + 250);
     });
     try {
-        return await Promise.race([found, late]);
+        const lookup = await Promise.race([found, late]);
+        if (lookup.error === undefined) {
+            await noted;
+        }
+        return lookup;
     } finally {
         if (timer !== undefined) {
             clearTimeout(timer);
