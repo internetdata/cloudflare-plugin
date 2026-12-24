@@ -2,6 +2,19 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.0 - 2026-12-24
+
+### Features
+
+- Let the crawlers of Google, Bing, Apple and DuckDuckGo by on every plan, from the addresses they publish: `hosting` and the country lists refused Googlebot on a plan whose answers vouch for no bot ([`806287b`](https://github.com/internetdata/cloudflare-plugin/commit/806287b5974c3260c42d4e3a0c156476884909d8))
+
+### Fixes
+
+- Send a request your site fails on to it once, not twice ([`806287b`](https://github.com/internetdata/cloudflare-plugin/commit/806287b5974c3260c42d4e3a0c156476884909d8))
+- Check a CORS preflight unless `ACTION` is `challenge`, since a visitor can write one and a site can answer it with its page ([`806287b`](https://github.com/internetdata/cloudflare-plugin/commit/806287b5974c3260c42d4e3a0c156476884909d8))
+- Keep only a lookup's answer in the cache: an error page sent as JSON left its address unchecked for an hour ([`806287b`](https://github.com/internetdata/cloudflare-plugin/commit/806287b5974c3260c42d4e3a0c156476884909d8))
+- Finish a lookup that other requests wait on when the visitor who started it leaves ([`806287b`](https://github.com/internetdata/cloudflare-plugin/commit/806287b5974c3260c42d4e3a0c156476884909d8))
+
 ## 1.3.1 - 2026-12-24
 
 ### Fixes
