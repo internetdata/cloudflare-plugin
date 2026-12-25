@@ -87,11 +87,14 @@ export function crawlerClaims(
             if (userAgent === undefined || !namesCrawler(userAgent)) {
                 return {};
             }
-            const head = new TextDecoder().decode(new TextEncoder().encode(userAgent).subarray(0, AGENT_BYTES));
-            if (!namesCrawler(head) || (namesPublished(userAgent) && !namesPublished(head))) {
+            const doubted = namesPublished(userAgent);
+            // The core sends the head alone, so a crawler that only the rest names would be judged by another name.
+            const bytes = new TextEncoder().encode(userAgent);
+            const head = new TextDecoder().decode(bytes.subarray(0, AGENT_BYTES));
+            const rest = new TextDecoder().decode(bytes.subarray(AGENT_BYTES));
+            if (!namesCrawler(head) || namesCrawler(rest) || (doubted && !namesPublished(head))) {
                 return { claim: { sent: false, spoofedBefore: false, doubted: true } };
             }
-            const doubted = namesPublished(userAgent);
             if (ip === undefined) {
                 return { agent: userAgent, claim: { sent: true, spoofedBefore: false, doubted: doubted } };
             }

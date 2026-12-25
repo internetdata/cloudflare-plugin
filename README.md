@@ -81,7 +81,7 @@ An answer from the [free plan](https://internetdata.io/pricing?utm_source=readme
 
 **Search engines' crawlers are never refused.** Google, Bing, Apple and DuckDuckGo publish the addresses their crawlers use, and those pass whatever they matched, on every plan. So does any other bot whose operator vouches for its address, on a paid plan that includes it. Without one, your country lists and `hosting` can refuse such a bot.
 
-**`spoofed` catches a forged crawler**, a scraper that calls itself Googlebot to get past rules that let crawlers in. It's off unless `BLOCK` names it. While it's on, a lookup also sends the visitor's `User-Agent` when it names a crawler, never a browser's. An address is looked up with at most four crawler agents an hour, or while its answers are cached when `CACHE_TTL` is longer, and a crawler it claims past those is judged spoofed if one before it was. So is one that calls itself Googlebot, Bingbot, Applebot or DuckDuckBot from any address their owners don't publish, or that a `User-Agent` names only past its first 1,024 bytes.
+**`spoofed` catches a forged crawler**, a scraper that calls itself Googlebot to get past rules that let crawlers in. It's off unless `BLOCK` names it. While it's on, a lookup also sends the visitor's `User-Agent` when it names a crawler, never a browser's. An address is looked up with at most four crawler agents an hour, or while its answers are cached when `CACHE_TTL` is longer, and a crawler it claims past those is judged spoofed if one before it was. So is one that calls itself Googlebot, Bingbot, Applebot or DuckDuckBot from any address their owners don't publish, or that a `User-Agent` names past its first 1,024 bytes.
 
 ## Challenge instead of block
 

@@ -528,6 +528,8 @@ describe('signals', () => {
         assert.equal((await visit(mf, CRAWLER, '/', { headers: padded })).response.status, 200, 'vouched for');
         const behind = { 'User-Agent': `x-bot ${'x'.repeat(1100)} ${GOOGLEBOT}` };
         assert.equal((await visit(mf, '81.2.69.143', '/', { headers: behind })).response.status, 403, 'behind another name');
+        const decoy = { 'User-Agent': `x-bot ${'x'.repeat(1100)} ${GPTBOT}` };
+        assert.equal((await visit(mf, '81.2.69.143', '/', { headers: decoy })).response.status, 403, 'and of any other crawler');
         assert.equal((await visit(mf, '45.33.32.156', '/', { headers: padded })).response.status, 200, 'a plan with no verdict');
     });
 
