@@ -1,6 +1,7 @@
 // The built Worker in workerd, through Miniflare: every outbound request lands in a stub that plays the
 // API, Turnstile and the site behind the Worker.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -59,6 +60,7 @@ const ANSWERS = {
 };
 ANSWERS[VPN_V6] = { ...ANSWERS[VPN], ip: VPN_V6 };
 ANSWERS['81.2.69.143'] = { ...ANSWERS[CLEAN], ip: '81.2.69.143' };
+ANSWERS['81.2.69.144'] = { ...ANSWERS[CLEAN], ip: '81.2.69.144' };
 const POOLED_RELAY = '146.75.128.1';
 ANSWERS[POOLED_RELAY] = {
     ...ANSWERS[RELAY], ip: POOLED_RELAY, is_pubproxy: true, is_resproxy: true, is_mobproxy: true, is_dcproxy: true, is_ispproxy: true,
@@ -121,7 +123,7 @@ async function outbound(request) {
         if (agent === null || !('is_hosting' in answer)) {
             return Response.json(answer);
         }
-        const crawler = agent.includes('Googlebot');
+        const crawler = /Googlebot|GPTBot/.test(agent);
         const verdict = crawler ? (ip === CRAWLER ? 'verified' : 'spoofed') : 'not_bot';
         return Response.json({
             ...answer,
@@ -511,15 +513,21 @@ describe('signals', () => {
     });
 
     test('a crawler\'s agent the SDK withheld is spoofed, though none before it was judged', async () => {
+        const GPTBOT = 'Mozilla/5.0 (compatible; GPTBot/1.4; +https://openai.com/gptbot)';
         stub = freshStub();
         const mf = await worker({ BLOCK: 'vpn,spoofed' });
         stub.apiDelayMs = 300;
         const forged = (i) => visit(mf, CLEAN, '/', { headers: { 'User-Agent': `${GOOGLEBOT} ${i}` } });
         const at = await Promise.all(Array.from({ length: 8 }, (_, i) => forged(i)));
         assert.deepEqual(at.map((v) => v.response.status), Array(8).fill(403), 'eight at once');
+        const other = (i) => visit(mf, '81.2.69.144', '/', { headers: { 'User-Agent': `${GPTBOT} ${i}` } });
+        const others = await Promise.all(Array.from({ length: 8 }, (_, i) => other(i)));
+        assert.deepEqual(others.map((v) => v.response.status), Array(8).fill(403), 'and of a crawler with no published list');
         const padded = { 'User-Agent': `${'x'.repeat(1100)} ${GOOGLEBOT}` };
         assert.equal((await visit(mf, '81.2.69.143', '/', { headers: padded })).response.status, 403);
         assert.equal((await visit(mf, CRAWLER, '/', { headers: padded })).response.status, 200, 'vouched for');
+        const behind = { 'User-Agent': `x-bot ${'x'.repeat(1100)} ${GOOGLEBOT}` };
+        assert.equal((await visit(mf, '81.2.69.143', '/', { headers: behind })).response.status, 403, 'behind another name');
         assert.equal((await visit(mf, '45.33.32.156', '/', { headers: padded })).response.status, 200, 'a plan with no verdict');
     });
 
@@ -532,6 +540,52 @@ describe('signals', () => {
         const at = await Promise.all(Array.from({ length: 8 }, (_, i) => claims(`next ${i}`)));
         assert.deepEqual(at.map((v) => v.response.status), Array(8).fill(200));
         assert.equal(stub.agentsSent.filter((agent) => agent !== null).length, 4, 'the SDK withheld the rest');
+    });
+
+    test('four harmless names buy a forged search engine\'s crawler nothing', async () => {
+        stub = freshStub();
+        const mf = await worker({ BLOCK: 'spoofed' });
+        const claims = (agent) => visit(mf, CLEAN, '/', { headers: { 'User-Agent': agent } });
+        for (const name of ['a', 'b', 'c', 'd', 'e']) {
+            assert.equal((await claims(`${name}-monitor-bot`)).response.status, 200, name);
+        }
+        assert.equal((await claims(GOOGLEBOT)).response.status, 403);
+        const ads = 'Mozilla/5.0 (compatible; adidxbot/2.0; +http://www.bing.com/bingbot.htm)';
+        assert.equal((await claims(ads)).response.status, 200, 'a link to Bingbot\'s page');
+        assert.equal((await visit(mf, CRAWLER, '/', { headers: { 'User-Agent': GOOGLEBOT } })).response.status, 200);
+    });
+
+    test('an outage leaves no honest bot looking forged', async () => {
+        stub = freshStub();
+        const mf = await worker({ BLOCK: 'spoofed' });
+        const claims = (i) => visit(mf, CLEAN, '/', { headers: { 'User-Agent': `reader-${i}-bot` } });
+        stub.apiStatus = 500;
+        await Promise.all([1, 2, 3, 4].map((i) => claims(i)));
+        stub.apiStatus = 200;
+        // A failed lookup stands for its address for ten seconds.
+        await new Promise((resolve) => setTimeout(resolve, 10_200));
+        assert.equal((await claims(5)).response.status, 200);
+        assert.deepEqual(stub.agentsSent, [null], 'the SDK withheld it');
+    });
+
+    test('an honest bot isn\'t refused for a forged crawler on its address', async () => {
+        // The record as another copy of the Worker left it: this bot judged and passed, and a crawler forged beside it.
+        const bot = 'uptime-monitor-bot/2.0';
+        const tag = createHash('sha256').update(bot).digest('hex').slice(0, 16);
+        const record = JSON.stringify({ agents: [tag], honest: [tag], spoofed: true });
+        const prelude = `Object.defineProperty(globalThis, 'caches', { value: { default: {
+            match: async (key) => key.url.includes('/__agents/') ? new Response('${record}') : undefined,
+            put: async () => undefined,
+        } } });`;
+        stub = freshStub();
+        const mf = await worker({ BLOCK: 'spoofed' }, { prelude: prelude });
+        const claims = (agent) => visit(mf, CLEAN, '/', { headers: { 'User-Agent': agent } });
+        // At once, so each goes ahead of the others' verdicts and the SDK has counted its four.
+        stub.apiDelayMs = 300;
+        const forged = await Promise.all([1, 2, 3, 4].map((i) => claims(`${GOOGLEBOT} ${i}`)));
+        assert.deepEqual(forged.map((v) => v.response.status), Array(4).fill(403));
+        assert.equal((await claims(bot)).response.status, 200);
+        assert.equal(stub.agentsSent.at(-1), null, 'the SDK withheld it');
     });
 
     test('a vouched-for crawler past its address\'s bound is still let through', async () => {
@@ -807,7 +861,8 @@ describe('caching', () => {
     });
 
     test('a crawler record is never written over one the cache failed to read', async () => {
-        // The second visit's second read of the record fails, the one before it is written.
+        // The second visit's second read of the record fails, so it writes none. The Worker remembers that visit's agent
+        // itself, and the third visit's record has all three.
         const failing = `const kept = new Map(); let reads = 0;
         Object.defineProperty(globalThis, 'caches', { value: { default: {
             match: async (key) => {
@@ -832,7 +887,7 @@ describe('caching', () => {
         for (let i = 0; i < 3; i++) {
             await visit(mf, CLEAN, '/', { headers: { 'User-Agent': `${GOOGLEBOT} ${i}` } });
         }
-        assert.deepEqual(records.map((record) => record.agents.length), [1, 2]);
+        assert.deepEqual(records.map((record) => record.agents.length), [1, 3]);
     });
 
     test('each API request names the Worker and its version', async () => {

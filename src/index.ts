@@ -94,7 +94,7 @@ async function handle(request: Request, env: Env): Promise<Response | Onward> {
     }
     const { lookup, claim } = runtime.failures.get(ip) ?? await classify(runtime, request, ip);
     if (lookup.error !== undefined) {
-        runtime.failures.keep(ip, { lookup: lookup });
+        runtime.failures.keep(ip, lookup);
     }
     const verdict = judge(lookup, settings, warn, claim);
     const forwarding = settings.forward;
@@ -126,6 +126,7 @@ interface Ready {
     /** Present while `BLOCK` names `spoofed`. */
     claims?: Claims;
     failures: Failures;
+    flights: Flights;
     warn: (message: string) => void;
 }
 
@@ -140,22 +141,60 @@ const FAILURE_LIFE_MS = 10_000;
 const FAILURES_KEPT = 1000;
 
 class Failures {
-    readonly #kept = new Map<string, { until: number; seen: { lookup: Lookup } }>();
+    readonly #kept = new Map<string, { until: number; lookup: Lookup }>();
 
     get(ip: string | undefined): { lookup: Lookup; claim?: Claim } | undefined {
         const entry = ip === undefined ? undefined : this.#kept.get(ip);
-        return entry !== undefined && entry.until > Date.now() ? entry.seen : undefined;
+        return entry !== undefined && entry.until > Date.now() ? { lookup: entry.lookup } : undefined;
     }
 
     // The first failure's time stands, so an address is asked about again once it's over.
-    keep(ip: string | undefined, seen: { lookup: Lookup }): void {
+    keep(ip: string | undefined, lookup: Lookup): void {
         if (ip === undefined || this.get(ip) !== undefined) {
             return;
         }
         if (this.#kept.size >= FAILURES_KEPT) {
             this.#kept.clear();
         }
-        this.#kept.set(ip, { until: Date.now() + FAILURE_LIFE_MS, seen: seen });
+        this.#kept.set(ip, { until: Date.now() + FAILURE_LIFE_MS, lookup: lookup });
+    }
+}
+
+// The lookups on their way that carry a crawler's agent, by address, each with when it is over at the latest: one whose
+// request Cloudflare ended never settles.
+class Flights {
+    readonly #aloft = new Map<string, Map<Promise<unknown>, number>>();
+
+    add(ip: string | undefined, asked: Promise<unknown>, timeoutMs: number): void {
+        if (ip === undefined) {
+            return;
+        }
+        const aloft = this.#aloft.get(ip) ?? new Map<Promise<unknown>, number>();
+        this.#aloft.set(ip, aloft.set(asked, Date.now() + timeoutMs + 500));
+        const land = (): void => {
+            aloft.delete(asked);
+            if (aloft.size === 0 && this.#aloft.get(ip) === aloft) {
+                this.#aloft.delete(ip);
+            }
+        };
+        asked.then(land, land);
+    }
+
+    /** Waits for an address's, each another request's, for `ms` at most. */
+    async landed(ip: string | undefined, ms: number): Promise<void> {
+        const aloft = [...(ip === undefined ? undefined : this.#aloft.get(ip)) ?? []]
+            .filter(([, over]) => over > Date.now()).map(([asked]) => asked);
+        if (aloft.length === 0 || ms <= 0) {
+            return;
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, ms);
+        });
+        await Promise.race([Promise.allSettled(aloft), late]);
+        if (timer !== undefined) {
+            clearTimeout(timer);
+        }
     }
 }
 
@@ -196,7 +235,8 @@ function runtimeFor(env: Env): Runtime {
             ? crawlerClaims(settings.apiKey, settings.baseUrl ?? DEFAULT_BASE_URL, settings.cacheTtl, warn)
             : undefined;
         runtime = {
-            ok: true, settings: settings, client: client, core: core, failures: new Failures(), warn: warn,
+            ok: true, settings: settings, client: client, core: core, failures: new Failures(),
+            flights: new Flights(), warn: warn,
             ...(claims === undefined ? {} : { claims: claims }),
         };
     }
@@ -215,11 +255,12 @@ async function classify(
     if (claims === undefined) {
         return { lookup: await evaluate(core, request, settings.timeoutMs) };
     }
+    const by = Date.now() + settings.timeoutMs;
     const planned = await claims.plan(ip, userAgent(request));
     if (planned.agent !== undefined) {
         sentAgents.set(request, planned.agent);
     }
-    const lookup = await evaluate(core, request, settings.timeoutMs, async (answered) => {
+    const asked = evaluate(core, request, settings.timeoutMs, async (answered) => {
         // Where the API judged no agent, none is counted against the address.
         if (answered.error !== undefined || answered.agentWithheld === true) {
             return;
@@ -230,12 +271,17 @@ async function classify(
             warn(`could not keep the agents an address was looked up with: ${String(err)}`);
         }
     });
+    if (planned.agent !== undefined) {
+        runtime.flights.add(ip, asked, settings.timeoutMs);
+    }
+    const lookup = await asked;
+    if (lookup.error !== undefined || lookup.agentWithheld !== true || planned.claim?.sent !== true) {
+        return planned.claim === undefined ? { lookup: lookup } : { lookup: lookup, claim: planned.claim };
+    }
     // The core counts an agent before its lookup and the record after, so many at once, or some that failed, leave it
-    // withholding one the record has room for.
-    const claim = lookup.agentWithheld === true && planned.claim?.sent === true
-        ? { sent: false, spoofedBefore: planned.claim.spoofedBefore, unjudged: planned.first === true }
-        : planned.claim;
-    return claim === undefined ? { lookup: lookup } : { lookup: lookup, claim: claim };
+    // withholding one the record has room for. The others' verdicts, on their way until now, say what this one is.
+    await runtime.flights.landed(ip, by - Date.now());
+    return { lookup: lookup, claim: await claims.withheld(ip, planned, planned.claim) };
 }
 
 /**

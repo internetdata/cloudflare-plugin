@@ -22,8 +22,8 @@ export interface Claim {
     sent: boolean;
     /** Whether a claim the address was looked up with earlier read spoofed. */
     spoofedBefore: boolean;
-    /** Whether nothing says what this claim is: the lookup left its agent out, and none before it was judged. */
-    unjudged?: boolean;
+    /** Whether an address that nothing vouches for is reason enough to call the claim forged, where its agent wasn't sent. */
+    doubted?: boolean;
 }
 
 // Read off the answer as served: the SDK names a member only once it is re-pinned to a spec that has it.
@@ -50,9 +50,10 @@ export function judge(
     }
     const bot = botAnswer.safeParse(result.raw);
     const vouched = bot.success && bot.data.bot?.verified === true;
-    const published = lookup.ip !== undefined && isSearchCrawler(lookup.ip);
-    // The plans that answer `bot` are those with a verdict on an agent, so on any other an unjudged claim stays unknown.
-    const doubtful = bot.success && (bot.data.bot ?? undefined) !== undefined && !published;
+    // Read only where it decides something, since the search engines' lists are long.
+    const published = (): boolean => lookup.ip !== undefined && isSearchCrawler(lookup.ip);
+    // The plans that answer `bot` are those with a verdict on an agent, so on any other a claim that wasn't sent stays unknown.
+    const doubtful = (): boolean => bot.success && (bot.data.bot ?? undefined) !== undefined && !published();
     const signals: string[] = [];
     for (const signal of settings.block) {
         if (signal === 'spoofed') {
@@ -79,7 +80,7 @@ export function judge(
         signals.push('country');
     }
     const verified = vouched || result.userAgent?.verdict === 'verified';
-    if (signals.length > 0 && (verified || published)) {
+    if (signals.length > 0 && (verified || published())) {
         const left = signals.filter((signal) => signal === 'spoofed');
         return left.length > 0
             ? { matched: true, signals: left }
@@ -89,16 +90,16 @@ export function judge(
 }
 
 // Whether the crawler claimed is one this address does not bear out. A verdict comes with a paid plan, never
-// a bogon's; a vouched-for address never inherits an earlier claim's. A claim nothing judged is believed of no address
-// that is `doubtful`.
+// a bogon's; a vouched-for address never inherits an earlier claim's, and a `doubted` claim that wasn't sent is believed of
+// no address that is `doubtful`.
 function spoofed(
-    result: Result, claim: Claim | undefined, vouched: boolean, doubtful: boolean, warn: (message: string) => void,
+    result: Result, claim: Claim | undefined, vouched: boolean, doubtful: () => boolean, warn: (message: string) => void,
 ): boolean {
     if (claim === undefined || result.isBogon === true) {
         return false;
     }
     if (!claim.sent) {
-        return (claim.spoofedBefore || (claim.unjudged === true && doubtful)) && !vouched;
+        return (claim.spoofedBefore || (claim.doubted === true && doubtful())) && !vouched;
     }
     if (result.userAgent === undefined) {
         warn('BLOCK names spoofed, which your plan does not answer (user_agent), so it never matches');
