@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.1 - 2026-12-25
+
+### Fixes
+
+- Recognize seven more crawlers, Catchpoint's and Cloudflare AI Search's among them, with `@internetdata/internetdata` 3.8.1 ([`a9d5e67`](https://github.com/internetdata/cloudflare-plugin/commit/a9d5e6739c69098a93844e5d141406e99541f33f))
+
 ## 1.4.0 - 2026-12-24
 
 ### Features
