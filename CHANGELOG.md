@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.2 - 2026-12-25
+
+### Fixes
+
+- With `spoofed` in `BLOCK`, keep honest bots in after an API outage: lookups that failed used up an address's four, and for up to an hour the next bot from it was refused ([`ba32709`](https://github.com/internetdata/cloudflare-plugin/commit/ba327094b196e4de46973a705a287923ff01d893))
+- With `spoofed`, refuse a client that says Googlebot, Bingbot, Applebot or DuckDuckBot from an address their owners don't publish, once its address has used its four lookups with a crawler's name. Four harmless names used to let a forged Googlebot in ([`ba32709`](https://github.com/internetdata/cloudflare-plugin/commit/ba327094b196e4de46973a705a287923ff01d893)), ([`53b8619`](https://github.com/internetdata/cloudflare-plugin/commit/53b861947f84edeb05a46c1badab55a235382c8d))
+- With `spoofed`, refuse a `User-Agent` that names one bot, then Googlebot after 1,024 other characters ([`ba32709`](https://github.com/internetdata/cloudflare-plugin/commit/ba327094b196e4de46973a705a287923ff01d893))
+- Judge forged crawlers that arrive at once by each other's verdicts, and lose none of them ([`ba32709`](https://github.com/internetdata/cloudflare-plugin/commit/ba327094b196e4de46973a705a287923ff01d893))
+- Keep a bot in that was judged fine when it shares its address with a forged one ([`ba32709`](https://github.com/internetdata/cloudflare-plugin/commit/ba327094b196e4de46973a705a287923ff01d893)), ([`53b8619`](https://github.com/internetdata/cloudflare-plugin/commit/53b861947f84edeb05a46c1badab55a235382c8d))
+
 ## 1.4.1 - 2026-12-25
 
 ### Fixes
