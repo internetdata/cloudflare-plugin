@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.3 - 2026-12-26
+
+### Fixes
+
+- With `spoofed` in `BLOCK`, refuse a crawler's name that starts before the 1,024th character of a `User-Agent` and ends after it ([`0509052`](https://github.com/internetdata/cloudflare-plugin/commit/0509052267aedc89a66ee42f07fee1fb155e27b5))
+- With `spoofed`, refuse a `User-Agent` that opens with Googlebot and names another crawler after 1,024 other characters, from another operator's crawler too ([`0509052`](https://github.com/internetdata/cloudflare-plugin/commit/0509052267aedc89a66ee42f07fee1fb155e27b5))
+- With `spoofed`, go on refusing an address that forged a crawler for as long as its next user agents go unjudged: more than an hour after the first, a new one could get in ([`0509052`](https://github.com/internetdata/cloudflare-plugin/commit/0509052267aedc89a66ee42f07fee1fb155e27b5)), ([`5ef0214`](https://github.com/internetdata/cloudflare-plugin/commit/5ef0214ea1510d8e43e690d743111e6b62217bf5))
+
 ## 1.4.2 - 2026-12-25
 
 ### Fixes
