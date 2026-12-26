@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.5 - 2026-12-26
+
+### Fixes
+
+- With `FAIL_CLOSED` on, let search engines in from the addresses they publish while the API can't be reached ([`f56528f`](https://github.com/internetdata/cloudflare-plugin/commit/f56528fca813185486d13d526e1a6b0f1a753ac8))
+- With `spoofed` in `BLOCK`, refuse a forged crawler in every copy of the Worker once one has found it out, and one that comes back within the hour ([`f56528f`](https://github.com/internetdata/cloudflare-plugin/commit/f56528fca813185486d13d526e1a6b0f1a753ac8))
+- With `spoofed` in `BLOCK`, never hold a crawler's request past `TIMEOUT_MS` while Cloudflare's cache doesn't answer ([`f56528f`](https://github.com/internetdata/cloudflare-plugin/commit/f56528fca813185486d13d526e1a6b0f1a753ac8)), ([`9c7d0c2`](https://github.com/internetdata/cloudflare-plugin/commit/9c7d0c27ded71ac7cbec96cd9fc8302de15e3016))
+
 ## 1.4.4 - 2026-12-26
 
 ### Fixes
