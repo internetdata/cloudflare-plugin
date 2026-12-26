@@ -1092,4 +1092,12 @@ describe('setup page', () => {
         assert.match(body, /BLOCK names &#34;everything&#34;/);
         assert.match(body, /PROXY_MIN_HITS is &#34;lots&#34;/);
     });
+
+    test('a base URL with a login in it is named without the login', async () => {
+        stub = freshStub();
+        const mf = await worker({ INTERNETDATA_BASE_URL: 'https://user:secret@example.com' });
+        const body = await (await mf.dispatchFetch(`${SETUP}/`, { headers: BROWSER })).text();
+        assert.match(body, /INTERNETDATA_BASE_URL holds a user name or a password/);
+        assert.doesNotMatch(body, /secret/);
+    });
 });
