@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.4 - 2026-12-26
+
+### Fixes
+
+- Take SDK 3.9.0, which recognizes eight more crawlers ([`437cf86`](https://github.com/internetdata/cloudflare-plugin/commit/437cf86ddab23beaf94224a9aab1e21887abee23))
+- Name an `INTERNETDATA_BASE_URL` with a login in it as a wrong setting, on the setup page and in the log ([`0f15172`](https://github.com/internetdata/cloudflare-plugin/commit/0f15172b9967423c0894c0a4f64f86cf46b86795))
+
 ## 1.4.3 - 2026-12-26
 
 ### Fixes
