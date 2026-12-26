@@ -52,7 +52,7 @@ Every setting has a default, so the deploy asks only for your API key. To change
 | `ALLOW_PATHS` | | Path prefixes never checked, such as `/webhooks/, /assets/, /robots.txt` |
 | `BLOCK_MESSAGE` | | The sentence a refused visitor reads, in place of one naming what was found |
 | `TURNSTILE_SITE_KEY` | | Your Turnstile widget's site key, for `challenge` |
-| `FAIL_CLOSED` | `false` | `true` refuses visitors while the API can't be reached |
+| `FAIL_CLOSED` | `false` | `true` refuses visitors while the API can't be reached. Search engines still get in from the addresses they publish |
 | `FORWARD` | `true` | Whether each answer reaches your site in the `X-InternetData` header |
 | `TIMEOUT_MS` | `2500` | How long a lookup may hold a request before the Worker gives up on it |
 | `CACHE_TTL` | `3600` | How long an answer is kept, in seconds |

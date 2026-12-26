@@ -45,15 +45,18 @@ export function judge(
     lookup: Lookup, settings: Settings, warn: (message: string) => void, claim?: Claim,
 ): Verdict {
     const result = lookup.result;
+    // Read only where it decides something, since the search engines' lists are long.
+    const published = (): boolean => lookup.ip !== undefined && isSearchCrawler(lookup.ip);
     if (result === undefined) {
-        return settings.failClosed
-            ? { matched: true, signals: ['unavailable'] }
-            : { matched: false, signals: [] };
+        if (!settings.failClosed) {
+            return { matched: false, signals: [] };
+        }
+        return published()
+            ? { matched: false, signals: [], exempt: 'verified-bot' }
+            : { matched: true, signals: ['unavailable'] };
     }
     const bot = botAnswer.safeParse(result.raw);
     const vouched = bot.success && bot.data.bot?.verified === true;
-    // Read only where it decides something, since the search engines' lists are long.
-    const published = (): boolean => lookup.ip !== undefined && isSearchCrawler(lookup.ip);
     // The plans that answer `bot` are those with a verdict on an agent, so on any other a claim that wasn't sent stays unknown.
     const doubtful = (): boolean => bot.success && (bot.data.bot ?? undefined) !== undefined && !published();
     const signals: string[] = [];
