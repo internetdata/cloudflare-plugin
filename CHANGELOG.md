@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.6 - 2026-12-27
+
+### Fixes
+
+- Take SDK 3.9.1, so an answer the Worker keeps expires after `CACHE_TTL`. A copy of the Worker that ran for long could go on using an old one ([`494e034`](https://github.com/internetdata/cloudflare-plugin/commit/494e0348748ec91be4faf6cad7cb0597a1929192))
+- Recognize four more crawlers ([`494e034`](https://github.com/internetdata/cloudflare-plugin/commit/494e0348748ec91be4faf6cad7cb0597a1929192))
+
 ## 1.4.5 - 2026-12-26
 
 ### Fixes
