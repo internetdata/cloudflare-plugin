@@ -69,7 +69,7 @@ const schema = z.object({
             return undefined;
         }
         // The SDK refuses one as it starts, which would fail every request. Never repeated here: a page shows these words.
-        if (v.includes('@')) {
+        if (holdsLogin(v)) {
             return fail('holds a user name or a password, which a lookup cannot send');
         }
         return /^https?:\/\/[^/\s]+/.test(v) ? v : fail(`is "${v}", not an http or https URL`);
@@ -248,6 +248,19 @@ function whole(fallback: number, min: number, max: number) {
             ? n
             : fail(`is "${v}", not a whole number from ${min} to ${max}`);
     });
+}
+
+// A login in a base URL, one with a slash in its password included, which reads as no URL at all. An `@` in its path is none.
+function holdsLogin(baseUrl: string): boolean {
+    if (!baseUrl.includes('@')) {
+        return false;
+    }
+    try {
+        const url = new URL(baseUrl);
+        return url.username !== '' || url.password !== '';
+    } catch {
+        return true;
+    }
 }
 
 function countries() {
