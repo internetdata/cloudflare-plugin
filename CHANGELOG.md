@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.9 - 2026-12-28
+
+### Fixes
+
+- Check every path that can step out of `ALLOW_PATHS`, whatever is written between or in place of its dots. `/webhooks/..%20x`, `/webhooks/%2%00e%2%00e%00x` and `/webhooks/%c0%ae%c0%ae/admin` got past, so a visitor you refuse could get in that way ([`3526e59`](https://github.com/internetdata/cloudflare-plugin/commit/3526e59ed612ae5334a599ba8d54f80983e90e28), [`b101b02`](https://github.com/internetdata/cloudflare-plugin/commit/b101b020e97c457260ad7fa510859f79e257089a))
+- With `spoofed` in `BLOCK`, go on refusing a forged crawler, and letting an honest one in, while Cloudflare's cache is slow or stops answering. What it had said counted for one request ([`3526e59`](https://github.com/internetdata/cloudflare-plugin/commit/3526e59ed612ae5334a599ba8d54f80983e90e28), [`b101b02`](https://github.com/internetdata/cloudflare-plugin/commit/b101b020e97c457260ad7fa510859f79e257089a))
+
 ## 1.4.8 - 2026-12-28
 
 ### Fixes
