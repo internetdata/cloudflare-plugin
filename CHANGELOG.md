@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.11 - 2026-12-28
+
+### Fixes
+
+- Look up more paths that can step out of `ALLOW_PATHS`: ones with a dot or slash encoded twice in part (`/webhooks/..%e0%2580%25afadmin`), in broken UTF-8, or written as a look-alike such as the full-width dot. A visitor you refuse could get in with one on a server that still takes it for one ([`2a1cfe5`](https://github.com/internetdata/cloudflare-plugin/commit/2a1cfe565138b327324a35ce58091152689187f0), [`4d86d53`](https://github.com/internetdata/cloudflare-plugin/commit/4d86d538d9862ecb65374a70959a5cb64e2d49ba))
+
 ## 1.4.10 - 2026-12-28
 
 ### Fixes
