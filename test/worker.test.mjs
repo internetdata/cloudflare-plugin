@@ -732,6 +732,7 @@ describe('signals', () => {
             assert.equal(await claims(`${name}-monitor-bot`, 62), 200, name);
         }
         assert.equal(await claims(turned, 70), 403);
+        assert.equal(await claims(turned, 71), 403, 'and goes on being known');
     });
 
     test('an agent another copy found honest is let in where the cache says so once and then stops answering', async () => {
@@ -751,6 +752,7 @@ describe('signals', () => {
             await claims(`${name}-monitor-bot`, 62);
         }
         assert.equal(await claims(honest, 70), 200);
+        assert.equal(await claims(honest, 71), 200, 'and goes on being known');
     });
 
     test('what a slow cache knows of an address is remembered once it answers', async () => {
@@ -879,6 +881,7 @@ globalThis.fetch = async (input, init) => {
             '/webhooks/%2e%2e%2Fadmin', '/webhooks/..%3B/admin', '/webhooks/../admin', '/webhooks/..%252Fadmin',
             '/webhooks/%2e%09%2e/admin', '/webhooks/..%00/admin', '/webhooks/..%00x', '/webhooks/.%09.%00x', '/webhooks/..%3f',
             '/webhooks/%252e%252e%00x', '/webhooks/%2%00e%2%00e%00x', '/webhooks/..%20x', '/webhooks/..%7f/admin',
+            '/webhooks/%u002e%u002e/admin', '/webhooks/%c0%ae%c0%ae/admin',
         ]) {
             const { response, origin } = await visit(mf, VPN, path);
             assert.equal(response.status, 403, path);
