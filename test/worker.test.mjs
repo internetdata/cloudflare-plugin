@@ -884,7 +884,7 @@ globalThis.fetch = async (input, init) => {
             '/webhooks/%u002e%u002e/admin', '/webhooks/%c0%ae%c0%ae/admin', '/webhooks/..%e0%2580%25afadmin',
             '/webhooks/..%25e0%80%afadmin', '/webhooks/..%f8%80%80%80%afadmin', '/webhooks/..%fc%80%80%80%80%afadmin',
             '/webhooks/%c%000%ae%c0%ae/admin', '/webhooks/%ef%bc%8e%ef%bc%8e/admin', '/webhooks/..%ef%bc%8fadmin',
-            '/webhooks/%e0%40%ae%e0%40%ae/admin',
+            '/webhooks/%e0%40%ae%e0%40%ae/admin', '/webhooks/%e2%80%a5/admin', '/webhooks/%ef%b9%92%ef%b9%92/admin',
         ]) {
             const { response, origin } = await visit(mf, VPN, path);
             assert.equal(response.status, 403, path);
@@ -892,7 +892,7 @@ globalThis.fetch = async (input, init) => {
         }
         assert.equal((await visit(mf, VPN, '/webhooks/v1.2/a..b')).response.status, 200, 'dots inside a name are fine');
         for (const path of ['/webhooks/group%2Fproject/trigger', '/webhooks/50%25-off.png', '/webhooks/100%', '/webhooks/a%3Bb',
-            '/webhooks/caf%C3%A9', '/webhooks/%e0%a4%b9', '/webhooks/%f0%9f%98%80']) {
+            '/webhooks/caf%C3%A9', '/webhooks/%e0%a4%b9', '/webhooks/%f0%9f%98%80', '/webhooks/10%25de.png']) {
             assert.equal((await visit(mf, VPN, path)).response.status, 200, `${path} leads nowhere else`);
         }
     });
