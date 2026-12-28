@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.7 - 2026-12-28
+
+### Fixes
+
+- Check a path that steps out of `ALLOW_PATHS` behind an encoded tab, `%00` or `?`, such as `/webhooks/%2e%09%2e/admin`. It was taken for one under `/webhooks/`, so a visitor you refuse could get in that way ([`3347ac9`](https://github.com/internetdata/cloudflare-plugin/commit/3347ac9a1852e0d8015b89d7faa2f291a5d80472), [`c4d4e1a`](https://github.com/internetdata/cloudflare-plugin/commit/c4d4e1afec80b3e3f843bb0c0d39c56eaa1959a6))
+- With `spoofed` in `BLOCK`, refuse a forged crawler when its address is known for forging and Cloudflare's cache doesn't say so a second time ([`c4d4e1a`](https://github.com/internetdata/cloudflare-plugin/commit/c4d4e1afec80b3e3f843bb0c0d39c56eaa1959a6))
+- Never show a login on the setup page when it's written into `INTERNETDATA_BASE_URL` with no `https://` in front ([`c4d4e1a`](https://github.com/internetdata/cloudflare-plugin/commit/c4d4e1afec80b3e3f843bb0c0d39c56eaa1959a6))
+- Take an `INTERNETDATA_BASE_URL` with an `@` in its path, which was refused as a login ([`444d362`](https://github.com/internetdata/cloudflare-plugin/commit/444d36252c79f79be8a2dd775d04e4a87c75385e))
+
 ## 1.4.6 - 2026-12-27
 
 ### Fixes
