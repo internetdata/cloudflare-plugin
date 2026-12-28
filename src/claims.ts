@@ -145,7 +145,8 @@ export function crawlerClaims(
             if (isHonest && claim.hidden !== true) {
                 return { sent: false, spoofedBefore: false };
             }
-            return { ...claim, sent: false, spoofedBefore: forgedAt(ip, seen) };
+            // This read can run out of time where the one `plan` made didn't.
+            return { ...claim, sent: false, spoofedBefore: claim.spoofedBefore || forgedAt(ip, seen) };
         },
         note: async (ip, planned, verdict) => {
             if (ip === undefined || planned.tag === undefined) {
