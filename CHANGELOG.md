@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.8 - 2026-12-28
+
+### Fixes
+
+- With `spoofed` in `BLOCK`, answer a crawler as soon as the API does when Cloudflare's cache is slow. Each of its requests waited out `TIMEOUT_MS`, and one that came in the meantime was judged without the verdict ([`d59c47e`](https://github.com/internetdata/cloudflare-plugin/commit/d59c47e3a783259a2a9fe8942109fb46fb304042)), ([`6908ba1`](https://github.com/internetdata/cloudflare-plugin/commit/6908ba1b934a4b3bab335ca0528ec75f7b177485))
+- Refuse a forged crawler that this copy of the Worker once passed, when Cloudflare's cache says so and then stops answering ([`6908ba1`](https://github.com/internetdata/cloudflare-plugin/commit/6908ba1b934a4b3bab335ca0528ec75f7b177485))
+
 ## 1.4.7 - 2026-12-28
 
 ### Fixes
