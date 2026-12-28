@@ -713,6 +713,44 @@ describe('signals', () => {
         assert.equal(await claims(turned, 70), 403);
     });
 
+    test('and where the cache says so once and then stops answering', async () => {
+        const turned = 'price-watch-bot/1.0';
+        const tag = createHash('sha256').update(turned).digest('hex').slice(0, 16);
+        const record = JSON.stringify({ agents: [tag], honest: [], forged: [tag], until: Date.now() + 24 * 3_600_000 });
+        stub = freshStub();
+        const claims = await clocked(`let late = 0;
+            Object.defineProperty(globalThis, 'caches', { value: { default: {
+                match: (key) => {
+                    if (minutes < 70 || !key.url.includes('/__agents/')) { return Promise.resolve(undefined); }
+                    return late++ === 0 ? Promise.resolve(new Response('${record}')) : new Promise(() => {});
+                },
+                put: async () => {},
+            } } });`);
+        assert.equal(await claims(turned, 0), 200);
+        assert.equal(await claims(turned, 59), 200);
+        for (const name of ['a', 'b', 'c', 'd']) {
+            assert.equal(await claims(`${name}-monitor-bot`, 62), 200, name);
+        }
+        assert.equal(await claims(turned, 70), 403);
+    });
+
+    test('what a slow cache knows of an address is remembered once it answers', async () => {
+        const tags = [1, 2, 3, 4].map((i) => createHash('sha256').update(`GPTBot/1.${i}`).digest('hex').slice(0, 16));
+        const record = JSON.stringify({ agents: tags, honest: [], forged: tags, until: Date.now() + 3_600_000 });
+        stub = freshStub();
+        const mf = await worker({ BLOCK: 'spoofed', TIMEOUT_MS: '1000' }, {
+            prelude: `Object.defineProperty(globalThis, 'caches', { value: { default: {
+                match: (key) => key.url.includes('/__agents/')
+                    ? new Promise((resolve) => setTimeout(() => resolve(new Response('${record}')), 800)) : Promise.resolve(undefined),
+                put: async () => {},
+            } } });`,
+        });
+        const claims = async (agent) => (await visit(mf, CLEAN, '/', { headers: { 'User-Agent': agent } })).response.status;
+        assert.equal(await claims('first-monitor-bot'), 200, 'before the cache has answered');
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        assert.equal(await claims('second-monitor-bot'), 403, 'past the bound of an address known for forging');
+    });
+
     test('a vouched-for crawler past its address\'s bound is still let through', async () => {
         stub = freshStub();
         const mf = await worker({ BLOCK: 'hosting,spoofed' });
