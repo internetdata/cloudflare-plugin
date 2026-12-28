@@ -802,6 +802,7 @@ globalThis.fetch = async (input, init) => {
         for (const path of [
             '/webhooks/..%2Fadmin', '/webhooks/..%2fadmin', '/webhooks/..;/admin', '/webhooks/..%5Cadmin',
             '/webhooks/%2e%2e%2Fadmin', '/webhooks/..%3B/admin', '/webhooks/../admin', '/webhooks/..%252Fadmin',
+            '/webhooks/%2e%09%2e/admin', '/webhooks/..%00/admin', '/webhooks/..%00x', '/webhooks/.%09.%00x', '/webhooks/..%3f',
         ]) {
             const { response, origin } = await visit(mf, VPN, path);
             assert.equal(response.status, 403, path);
