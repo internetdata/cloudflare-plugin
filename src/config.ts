@@ -152,8 +152,11 @@ export function parseEnv(env: Env): Parsed {
 // path to another, so it may stand between any two characters and after the last.
 const DOTS = /(?:^|[/\\])\0?\.\0?\.?\0?(?:[/\\;?#\0]|$)/;
 const ESCAPE = /%\0?([0-9a-f])\0?([0-9a-f])/gi;
-// A character in a spelling no browser sends and some older servers still read: `%u002e`, or UTF-8 longer than it has to be.
-const ODD = /%(?:u[0-9a-f]{4}|c[01]|e0%[89]|f0%8)/i;
+// A character in a spelling some servers still read as a dot or a slash: `%u002e`, or its full-width form.
+const ODD = /%[uU][0-9a-fA-F]{4}|\xef\xbc[\x8e\x8f\xbc]/;
+// Bytes that are UTF-8, a character here for each. Some older servers read others, such as a dot written as `%c0%ae`, longer
+// than it has to be, and a character encoded twice in part is no UTF-8 after the first round.
+const UTF8 = /^(?:[\0-\x7f]|[\xc2-\xdf][\x80-\xbf]|(?:\xe0[\xa0-\xbf]|[\xe1-\xef][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf]|[\xf1-\xf4][\x80-\xbf]{2})[\x80-\xbf])*$/;
 
 /**
  * Whether what follows an allowed path can lead out of it: `/webhooks/..%2Fadmin` is `/admin` to many servers, and
@@ -163,7 +166,8 @@ function leadsOut(rest: string): boolean {
     let text = rest;
     for (let round = 0; round < 4; round++) {
         text = text.replace(/[\0- \x7f]+/g, '\0');
-        if (DOTS.test(text) || ODD.test(text)) {
+        const bytes = text.replaceAll('\0', '');
+        if (DOTS.test(text) || ODD.test(bytes) || !UTF8.test(bytes)) {
             return true;
         }
         const decoded = text.replace(ESCAPE, (_, high: string, low: string) => String.fromCharCode(parseInt(high + low, 16)));
