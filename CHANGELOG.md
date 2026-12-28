@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.10 - 2026-12-28
+
+### Fixes
+
+- Take the InternetData library's 3.10.0: with `spoofed` in `BLOCK`, a forged copy of five more crawlers is refused ([`580debf`](https://github.com/internetdata/cloudflare-plugin/commit/580debff69a1ee0d6b0a43367898225651a8160a))
+
 ## 1.4.9 - 2026-12-28
 
 ### Fixes
