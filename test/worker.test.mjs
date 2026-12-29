@@ -881,18 +881,32 @@ globalThis.fetch = async (input, init) => {
             '/webhooks/%2e%2e%2Fadmin', '/webhooks/..%3B/admin', '/webhooks/../admin', '/webhooks/..%252Fadmin',
             '/webhooks/%2e%09%2e/admin', '/webhooks/..%00/admin', '/webhooks/..%00x', '/webhooks/.%09.%00x', '/webhooks/..%3f',
             '/webhooks/%252e%252e%00x', '/webhooks/%2%00e%2%00e%00x', '/webhooks/..%20x', '/webhooks/..%7f/admin',
-            '/webhooks/%u002e%u002e/admin', '/webhooks/%c0%ae%c0%ae/admin', '/webhooks/..%e0%2580%25afadmin',
-            '/webhooks/..%25e0%80%afadmin', '/webhooks/..%f8%80%80%80%afadmin', '/webhooks/..%fc%80%80%80%80%afadmin',
-            '/webhooks/%c%000%ae%c0%ae/admin', '/webhooks/%ef%bc%8e%ef%bc%8e/admin', '/webhooks/..%ef%bc%8fadmin',
-            '/webhooks/%e0%40%ae%e0%40%ae/admin', '/webhooks/%e2%80%a5/admin', '/webhooks/%ef%b9%92%ef%b9%92/admin',
+            '/webhooks/%u002e%u002e/admin', '/webhooks/%c0%ae%c0%ae/admin', '/webhooks/%e0%80%ae%e0%80%ae/admin',
+            '/webhooks/%f0%80%80%ae%f0%80%80%ae/admin', '/webhooks/..%c0%afadmin', '/webhooks/..%c1%9cadmin',
+            '/webhooks/..%u2215admin', '/webhooks/%25c0%25ae%25c0%25ae/admin', '/webhooks/%%75002e%%75002e/admin',
+            '/webhooks/%c%000%ae%c0%09%ae/admin', '/webhooks/%u%00002e./admin',
+            '/webhooks/%f8%80%80%80%ae%f8%80%80%80%ae/admin', '/webhooks/%fc%80%80%80%80%ae./admin',
+            '/webhooks/%25e0%80%ae%25e0%80%ae/admin', '/webhooks/%e0%2580%25ae./admin', '/webhooks/%f0%2580%2580%25ae./admin',
+            '/webhooks/%ef%bc%8e%ef%bc%8e/admin', '/webhooks/..%ef%bc%8fadmin', '/webhooks/%e0%40%ae%e0%40%ae/admin',
+            '/webhooks/%e2%80%a5/admin', '/webhooks/..%e2%88%95admin', '/webhooks/%ef%b9%92%ef%b9%92/admin', '/webhooks/..%ef%bc%852fadmin',
+            '/webhooks/%ef%b8%b0/admin', '/webhooks/%25%ef%bc%92e%25%ef%bc%92e/admin', '/webhooks/..%c2%a5admin',
+            '/webhooks/..%ef%bc%9b/admin', '/webhooks/..%cd%be/admin', '/webhooks/%e0%00%ae%e0%00%ae/admin',
+            '/webhooks/..%uff0fadmin', '/webhooks/..%e0%2580%25afadmin', '/webhooks/..%25e0%80%afadmin',
+            '/webhooks/..%f8%80%80%80%afadmin', '/webhooks/..%fc%80%80%80%80%afadmin', '/webhooks/%c%000%ae%c0%ae/admin',
         ]) {
             const { response, origin } = await visit(mf, VPN, path);
             assert.equal(response.status, 403, path);
             assert.equal(origin, undefined, path);
         }
         assert.equal((await visit(mf, VPN, '/webhooks/v1.2/a..b')).response.status, 200, 'dots inside a name are fine');
-        for (const path of ['/webhooks/group%2Fproject/trigger', '/webhooks/50%25-off.png', '/webhooks/100%', '/webhooks/a%3Bb',
-            '/webhooks/caf%C3%A9', '/webhooks/%e0%a4%b9', '/webhooks/%f0%9f%98%80', '/webhooks/10%25de.png']) {
+        for (const path of [
+            '/webhooks/group%2Fproject/trigger', '/webhooks/50%25-off.png', '/webhooks/100%', '/webhooks/a%3Bb',
+            '/webhooks/caf%C3%A9', '/webhooks/%e0%a4%b9', '/webhooks/%f0%9f%98%80', '/webhooks/%D0%81%D0%84',
+            '/webhooks/10%25de.png', '/webhooks/100%25%20des.pdf', '/webhooks/%e2%80%a6',
+            '/webhooks/50%ef%bc%85.pdf', '/webhooks/2026%ef%bc%8f12.pdf', '/webhooks/1%e2%81%842.png',
+            '/webhooks/%ef%bc%91%ef%bc%8e%e3%81%af.pdf', '/webhooks/f%FCr', '/webhooks/voil%E0', '/webhooks/sch%f6n',
+            '/webhooks/100%25%20feedback.pdf', '/webhooks/5%c2%a5.html',
+        ]) {
             assert.equal((await visit(mf, VPN, path)).response.status, 200, `${path} leads nowhere else`);
         }
     });
