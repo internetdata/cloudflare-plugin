@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.12 - 2026-12-29
+
+### Fixes
+
+- Leave ordinary file names alone under `ALLOW_PATHS`. One with a full-width sign, a percent sign or an accent in an old encoding, such as `50％.pdf`, was looked up, and its visitor could be refused ([`fbcd796`](https://github.com/internetdata/cloudflare-plugin/commit/fbcd796059d99fc2dc9fc935d3f1d1ba00e7457a), [`ab97f92`](https://github.com/internetdata/cloudflare-plugin/commit/ab97f922897945e22c94fb23ac38f01b925185db))
+- Look up more paths that can step out of `ALLOW_PATHS`, such as `/webhooks/%ef%b8%b0/admin`, and any that is too long or too tangled to read through ([`fbcd796`](https://github.com/internetdata/cloudflare-plugin/commit/fbcd796059d99fc2dc9fc935d3f1d1ba00e7457a), [`ab97f92`](https://github.com/internetdata/cloudflare-plugin/commit/ab97f922897945e22c94fb23ac38f01b925185db))
+- Name an `INTERNETDATA_BASE_URL` with an `@` in its path as a wrong setting. The InternetData library refuses one from this version on, and every visitor would have been let through ([`ab97f92`](https://github.com/internetdata/cloudflare-plugin/commit/ab97f922897945e22c94fb23ac38f01b925185db))
+- Take the InternetData library's 3.10.1, which recognizes three more crawlers ([`fbcd796`](https://github.com/internetdata/cloudflare-plugin/commit/fbcd796059d99fc2dc9fc935d3f1d1ba00e7457a))
+
 ## 1.4.11 - 2026-12-28
 
 ### Fixes
