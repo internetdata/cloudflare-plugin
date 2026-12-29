@@ -900,6 +900,12 @@ globalThis.fetch = async (input, init) => {
             '/webhooks/..%ef%bf%a5admin', '/webhooks/%252525252e%252525252e/admin',
             '/webhooks/..%u00c0%u00afadmin', '/webhooks/..%u012fadmin', '/webhooks/..%e0%80%qfadmin', '/webhooks/%1u%1u/admin',
             '/webhooks/.%ed%a0%80./admin', '/webhooks/.%f4%90%80%80./admin', '/webhooks/.%c2%00%af./admin', '/webhooks/.%e2%80%8b./admin', '/webhooks/.%c2%ad./admin',
+            // A run of invisible characters, a control byte decoded before the byte in front of it, a first byte with
+            // another's behind it, and look-alikes of the letters an old decoder counts on to.
+            `/webhooks/..%fc${'%c2%ad'.repeat(200)}/admin`, '/webhooks/x%25c1%1c..%25c1%1c..%25c1%1cadmin',
+            '/webhooks/%c0%c0%ae%c0%c0%ae/admin', '/webhooks/.%ef%b8%8f./admin', '/webhooks/..%25%e2%91%b3/admin',
+            '/webhooks/%c0%25%ef%bd%91e%c0%25%ef%bd%91e/admin', '/webhooks/%e2%85%9f../admin',
+            '/webhooks/.%udb40%udc01./admin', '/webhooks/%c0%ff%ae%c0%ff%ae/admin', `/webhooks/%20${'a'.repeat(20_000)}`,
         ]) {
             const { response, origin } = await visit(mf, VPN, path);
             assert.equal(response.status, 403, path);
@@ -915,6 +921,12 @@ globalThis.fetch = async (input, init) => {
             '/webhooks/100%25%20feedback.pdf', '/webhooks/5%c2%a5.html',
             '/webhooks/%c2%bd.pdf', '/webhooks/%E0%20la%20carte.pdf', '/webhooks/%C0%20propos.pdf',
             '/webhooks/.well-known/x', '/webhooks/r%25C3%25A9sum%25C3%25A9.pdf', '/webhooks/caf%25E9.pdf',
+            '/webhooks/l%25u2019%25E9t%25E9.pdf', '/webhooks/x%25E9y%25z%u00e9w.pdf', '/webhooks/x%25y%u00e9z%C0w.pdf',
+            '/webhooks/d%25E9j%25E0%2520vu%2520%25u20AC%2520no%25EBl.pdf',
+            `/webhooks/${'a'.repeat(5000)}`,
+            '/webhooks/.%E9t%E9/x.pdf', '/webhooks/%C9.%20Dupont.pdf', '/webhooks/50%25if.%20b.pdf',
+            `/webhooks/${'aB3-'.repeat(1500)}%3D%3D`,
+            `/webhooks/${'d%25E9j%25E0%2520vu%2520%25u20AC%2520'.repeat(12)}.pdf`,
         ]) {
             assert.equal((await visit(mf, VPN, path)).response.status, 200, `${path} leads nowhere else`);
         }
@@ -1261,6 +1273,13 @@ describe('challenge', () => {
 });
 
 describe('setup page', () => {
+    test('a base URL with an @ in its path is named, since the client refuses it and every visitor would pass', async () => {
+        stub = freshStub();
+        const mf = await worker({ INTERNETDATA_BASE_URL: 'https://example.com/@us/api' });
+        const body = await (await mf.dispatchFetch(`${SETUP}/`, { headers: BROWSER })).text();
+        assert.match(body, /INTERNETDATA_BASE_URL has an @ in its path/);
+    });
+
     test('on workers.dev the Worker says whether its key works and what it makes of the reader', async () => {
         stub = freshStub();
         const mf = await worker();
