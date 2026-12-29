@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.13 - 2026-12-29
+
+### Fixes
+
+- Read any path under `ALLOW_PATHS` in milliseconds. One request with a crafted path could keep the Worker busy until the platform stopped it ([`d8841d3`](https://github.com/internetdata/cloudflare-plugin/commit/d8841d3b6cf5ae40455eb493e078799397ac8429), [`701b52e`](https://github.com/internetdata/cloudflare-plugin/commit/701b52e2ef7b79cf23a685b7b6348c5b07fb7fc9))
+- Leave long ordinary paths alone under `ALLOW_PATHS`. One past 4096 characters was looked up, such as a signed token, and its visitor could be refused ([`d8841d3`](https://github.com/internetdata/cloudflare-plugin/commit/d8841d3b6cf5ae40455eb493e078799397ac8429), [`701b52e`](https://github.com/internetdata/cloudflare-plugin/commit/701b52e2ef7b79cf23a685b7b6348c5b07fb7fc9))
+- Look up more paths that can step out of `ALLOW_PATHS`, such as `/webhooks/%c0%c0%ae%c0%c0%ae/admin` ([`d8841d3`](https://github.com/internetdata/cloudflare-plugin/commit/d8841d3b6cf5ae40455eb493e078799397ac8429), [`701b52e`](https://github.com/internetdata/cloudflare-plugin/commit/701b52e2ef7b79cf23a685b7b6348c5b07fb7fc9))
+- Take an `INTERNETDATA_BASE_URL` with an `@` in its path wherever the InternetData library takes it. 1.4.12 called every one a wrong setting, and then checked nobody ([`701b52e`](https://github.com/internetdata/cloudflare-plugin/commit/701b52e2ef7b79cf23a685b7b6348c5b07fb7fc9))
+
 ## 1.4.12 - 2026-12-29
 
 ### Fixes
