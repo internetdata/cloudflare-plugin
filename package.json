@@ -1,7 +1,7 @@
 {
     "name": "internetdata-cloudflare",
     "private": true,
-    "version": "1.4.13",
+    "version": "1.4.14",
     "description": "Forward each visitor's IP data to your site from Cloudflare's edge, on any plan, and block or challenge by country, network and privacy signals with the InternetData API.",
     "type": "module",
     "license": "MIT",
@@ -36,6 +36,6 @@
         "eslint": "^10.15.0",
         "miniflare": "5.20261217.1",
         "typescript": "^6.0.3",
-        "wrangler": "4.177.0"
+        "wrangler": "^4.177.0"
     }
 }
