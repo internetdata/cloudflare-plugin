@@ -49,7 +49,7 @@ Every setting has a default, so the deploy asks only for your API key. To change
 | `ACTION` | `block` | `block` refuses a visitor who matches, `challenge` asks them for a Turnstile check, and `log` lets them through marked |
 | `PROXY_MIN_HITS` | `1` | How many times an address must have been seen in a residential, mobile or datacenter proxy pool before those signals count |
 | `ALLOW_IPS` | | Addresses and ranges never checked, such as `203.0.113.7, 2001:db8::/32` |
-| `ALLOW_PATHS` | | Skip lookups for paths starting with one of these prefixes, such as `/webhooks/, /assets/, /robots.txt`. A path that can lead outside the prefix, or a request with `X-Original-URL`, `X-Rewrite-URL`, `SCRIPT_NAME` or `PATH_INFO`, still gets checked unless the address is in `ALLOW_IPS` |
+| `ALLOW_PATHS` | | Skip lookups for paths starting with one of these prefixes, such as `/webhooks/, /assets/, /robots.txt`. A path that can lead outside the prefix, or a request with `X-Original-URL`, `X-Rewrite-URL`, `X-Script-Name`, `SCRIPT_NAME` or `PATH_INFO`, still gets checked unless the address is in `ALLOW_IPS` |
 | `BLOCK_MESSAGE` | | The sentence a refused visitor reads, in place of one naming what was found |
 | `TURNSTILE_SITE_KEY` | | Your Turnstile widget's site key, for `challenge` |
 | `FAIL_CLOSED` | `false` | `true` refuses visitors while the API can't be reached. Search engines still get in from the addresses they publish |
