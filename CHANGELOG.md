@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.15 - 2026-12-31
+
+### Fixes
+
+- Look up more paths that can step out of `ALLOW_PATHS`, such as `/webhooks/.%C2.%E9admin` and `/webhooks/%c0%ae%c0%ae%c0%c0admin` ([`cb8d262`](https://github.com/internetdata/cloudflare-plugin/commit/cb8d262b7a5e755029c64d55e3988bfd4aafce3d), [`6d9b930`](https://github.com/internetdata/cloudflare-plugin/commit/6d9b930f22e993a29e8010de46713686e7e1a8aa))
+- Leave names such as `%8A.%8A.%8Akoda.pdf` alone under `ALLOW_PATHS`, where every initial is an accent in an old encoding ([`cb8d262`](https://github.com/internetdata/cloudflare-plugin/commit/cb8d262b7a5e755029c64d55e3988bfd4aafce3d))
+
 ## 1.4.14 - 2026-12-30
 
 ### Fixes
