@@ -808,6 +808,16 @@ describe('what is never checked', () => {
         assert.equal(stub.lookups, 0);
     });
 
+    test('a header that can change the path leaves only the address exemption', async () => {
+        stub = freshStub();
+        const mf = await worker({ ALLOW_PATHS: '/webhooks/', ALLOW_IPS: '185.65.134.2' });
+        for (const name of ['X-Original-URL', 'X-Rewrite-Url', 'X_Original_Url', 'x.rewrite.url', 'Script_Name', 'Path_Info']) {
+            const init = { headers: { [name]: '/status' } };
+            assert.equal((await visit(mf, VPN, '/webhooks/live', init)).response.status, 403, name);
+            assert.equal((await visit(mf, '185.65.134.2', '/webhooks/live', init)).response.status, 200, name);
+        }
+    });
+
     test('ALLOW_PATHS and preflights cost no lookup', async () => {
         stub = freshStub();
         const mf = await worker({ ALLOW_PATHS: '/webhooks/, /assets/' });
@@ -912,6 +922,8 @@ globalThis.fetch = async (input, init) => {
             '/webhooks/%u00c0%ud841%u00ae%u00c0%ud841%u00ae/admin', '/webhooks/%u00c0%u00ae%u00c0%u00ae%ud841x',
             '/webhooks/.%80.%E9admin', '/webhooks/%80..%E9admin', '/webhooks/..%80admin',
             '/webhooks/.%C2.%E9admin', '/webhooks/%E9..%E9admin', '/webhooks/.%E2%80.%E9admin', '/webhooks/%80.%80.%E9admin',
+            '/webhooks/%e0%40%ae%e0%40%ae%c0admin', '/webhooks/%F8.%F8.%F5admin',
+            '/webhooks/%F5.%F5.%FFadmin', '/webhooks/%uff0e%uff0e%ud83d%ude00admin', '/webhooks/%c0%ae%c0%ae%e0%41%a1admin',
             '/webhooks/%E9.%E9.%FFadmin', '/webhooks/%F8.%F8.%FFadmin',
             '/webhooks/%c0%ae%c0%ae%c0%c0admin', '/webhooks/.%ud841%udc41./admin', '/webhooks/..%ud83d%ude00admin',
             '/webhooks/%u00c0%ud841%udc41%u00ae%u00c0%ud841%udc41%u00ae/admin',
@@ -936,6 +948,7 @@ globalThis.fetch = async (input, init) => {
             '/webhooks/d%25E9j%25E0%2520vu%2520%25u20AC%2520no%25EBl.pdf',
             `/webhooks/${'a'.repeat(5000)}`,
             '/webhooks/.%E9t%E9/x.pdf', '/webhooks/%C9.%20Dupont.pdf', '/webhooks/50%25if.%20b.pdf',
+            '/webhooks/%ud83d%ude00.%ud83d%ude00', '/webhooks/%ud83d%ude00./x.pdf', '/webhooks/a/.%ud83d%ude00/x',
             '/webhooks/%C0.%C1.%C8.pdf', '/webhooks/%C9.%C9.%C9tude.pdf',
             '/webhooks/%ud83d%ude00.%ud83d%ude00.%ud83d%ude00x.pdf',
             '/webhooks/%8A.%8A.%8Akoda.pdf', '/webhooks/%B2.%B2.%B2%E2%E0%ED.pdf',
@@ -950,7 +963,7 @@ globalThis.fetch = async (input, init) => {
     test('an ALLOW_PATHS entry that ends in a dot begins no step out', async () => {
         stub = freshStub();
         const mf = await worker({ ALLOW_PATHS: '/files/.' });
-        for (const path of ['/files/..%00x', '/files/..%20x', '/files/..%2Fadmin']) {
+        for (const path of ['/files/.%ud83d%ude00/secret', '/files/..%00x', '/files/..%20x', '/files/..%2Fadmin']) {
             assert.equal((await visit(mf, VPN, path)).response.status, 403, path);
         }
         for (const path of ['/files/.htaccess', '/files/.%20notes.txt', '/files/...x']) {
