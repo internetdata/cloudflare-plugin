@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.18 - 2027-01-01
+
+### Fixes
+
+- Check the visitor when an allowed prefix ends in a dot and the server can stop reading the path there. File names that start with a dot and a space still match. ([`2e6a596`](https://github.com/internetdata/cloudflare-plugin/commit/2e6a59687872cd4f6829bfc64fb74f91a0cfe93c))
+
 ## 1.4.17 - 2027-01-01
 
 ### Fixes
