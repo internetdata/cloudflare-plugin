@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.17 - 2027-01-01
+
+### Fixes
+
+- Check the visitor when a request for an allowed path carries a header that names a prefix, such as `X-Script-Name`, which some apps take off the path. An address you allowed still gets through ([`f5153bb`](https://github.com/internetdata/cloudflare-plugin/commit/f5153bb921d90fd9cb08231eee56add14bb8ce7f))
+
 ## 1.4.16 - 2026-12-31
 
 ### Fixes
