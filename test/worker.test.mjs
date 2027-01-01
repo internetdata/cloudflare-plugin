@@ -964,10 +964,14 @@ globalThis.fetch = async (input, init) => {
     test('an ALLOW_PATHS entry that ends in a dot begins no step out', async () => {
         stub = freshStub();
         const mf = await worker({ ALLOW_PATHS: '/files/., /files/%u002e, /files/v1.' });
-        for (const path of ['/files/%u002e%ud83d%ude00/secret', '/files/.%ud83d%ude00/secret', '/files/..%00x', '/files/..%20x', '/files/..%2Fadmin']) {
+        for (const path of [
+            '/files/.%00x', '/files/.%2500x', '/files/%u002e%00x',
+            '/files/%u002e%ud83d%ude00/secret', '/files/.%ud83d%ude00/secret', '/files/..%00x',
+            '/files/..%20x', '/files/..%2Fadmin',
+        ]) {
             assert.equal((await visit(mf, VPN, path)).response.status, 403, path);
         }
-        for (const path of ['/files/.a/%C9./x.pdf', '/files/v1.2/%C9./x.pdf', '/files/.htaccess', '/files/.%20notes.txt', '/files/...x']) {
+        for (const path of ['/files/.a/%C9./x.pdf', '/files/v1.2/%C9./x.pdf', '/files/.htaccess', '/files/.%20notes.txt', '/files/.%20off%25.txt', '/files/...x']) {
             assert.equal((await visit(mf, VPN, path)).response.status, 200, path);
         }
     });

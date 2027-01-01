@@ -156,6 +156,9 @@ export function parseEnv(env: Env): Parsed {
 // the end of the path to another, so any number may stand between two characters and after the last. After a lone dot it is
 // no end, since `. Notes.txt` steps nowhere.
 const DOTS = /(?:^|[/\\])\0*\.\0*(?:\.\0*(?:[/\\;?#\0]|$)|[/\\;?#]|$)/;
+// A server can end the path at an encoded NUL. Test it while it is still escaped, since blank() marks
+// spaces with the same byte and a later decoding round can see that mark again.
+const CUT_DOT = /^(?:\.|%2e|%u002e)(?:%00|%u0000)/i;
 // Only the first segment can finish a dot that the configured prefix began.
 const FIRST_DOT = /^\0*\.\0*(?:[/\\;?#]|$)/;
 // A step up alone, for a text read more loosely: `\xc9./x` with its stray byte out is no step in place, nor is `50%if./b`,
@@ -311,7 +314,7 @@ function leadsOut(rest: string, partialSegment: boolean): boolean {
     if (/^[!-$&-~]*$/.test(rest)) {
         return DOTS.test(rest);
     }
-    if (rest.length > WORK) {
+    if (rest.length > WORK || (partialSegment && rest.includes('\0'))) {
         return true;
     }
     // A platform hands over a path's raw bytes as they are or as characters.
@@ -327,7 +330,7 @@ function leadsOut(rest: string, partialSegment: boolean): boolean {
                 return true;
             }
             for (const [read, step] of readings(text, pattern)) {
-                if (step.test(read) || (partialSegment && FIRST_DOT.test(read))) {
+                if (step.test(read) || (partialSegment && (FIRST_DOT.test(read) || CUT_DOT.test(read)))) {
                     return true;
                 }
                 // Without a percent sign, no later round reads it any other way.
