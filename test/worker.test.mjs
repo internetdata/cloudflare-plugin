@@ -1002,10 +1002,10 @@ globalThis.fetch = async (input, init) => {
     test('an ALLOW_PATHS entry that ends in a name is no way to the folder beside it', async () => {
         stub = freshStub();
         const mf = await worker({ ALLOW_PATHS: '/assets' });
-        for (const path of ['/assets..%2Fadmin', '/assets%2e%2e%2Fadmin', '/assets..']) {
+        for (const path of ['/assets..%2Fadmin', '/assets%2e%2e%2Fadmin', '/assets..', '/assets/img..%2Fadmin']) {
             assert.equal((await visit(mf, VPN, path)).response.status, 403, path);
         }
-        for (const path of ['/assets', '/assets/app.js', '/assets-v2/app.js', '/assets.json']) {
+        for (const path of ['/assets', '/assets/app.js', '/assets-v2/app.js', '/assets.json', '/assets/hm..%20a.txt']) {
             assert.equal((await visit(mf, VPN, path)).response.status, 200, path);
         }
     });
