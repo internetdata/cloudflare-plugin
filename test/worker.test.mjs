@@ -775,9 +775,29 @@ describe('signals', () => {
         assert.equal(await claims('GPTBot/1', 93), 403);
         assert.equal(await claims(honest, 94), 200, 'while the record held');
         assert.equal(await claims(honest, 101), 200, 'once it was over');
+        assert.equal(await claims('GPTBot/1', 102), 403, 'and the forged one goes on being refused');
     });
 
-    test('an agent found honest in a later record is let in where this copy had found it forged', async () => {
+    test('what a record has of an address\'s other agents outlasts it too', async () => {
+        const honest = 'price-watch-bot/1.0';
+        const [tag, forged] = [honest, 'GPTBot/1'].map((agent) => createHash('sha256').update(agent).digest('hex').slice(0, 16));
+        const record = JSON.stringify({ agents: [tag, forged], honest: [tag], forged: [forged], until: Date.now() + 100 * 60_000 });
+        stub = freshStub();
+        const claims = await clocked(`Object.defineProperty(globalThis, 'caches', { value: { default: {
+            match: async (key) => minutes >= 92 && minutes < 100 && key.url.includes('/__agents/') ? new Response('${record}') : undefined,
+            put: async () => {},
+        } } });`);
+        for (const minutes of [0, 10, 20, 30]) {
+            assert.equal(await claims(`${minutes}-monitor-bot`, minutes), 200);
+        }
+        for (const minutes of [0, 10, 20, 30]) {
+            assert.equal(await claims(`${minutes}-monitor-bot`, 61), 200);
+        }
+        assert.equal(await claims(honest, 93), 200);
+        assert.equal(await claims('GPTBot/1', 102), 403, 'read beside the honest one alone');
+    });
+
+    test('another copy\'s record clears no agent that this copy found forged', async () => {
         const agent = 'GPTBot/1';
         const tag = createHash('sha256').update(agent).digest('hex').slice(0, 16);
         const record = JSON.stringify({ agents: [tag], honest: [tag], forged: [], until: Date.now() + 130 * 60_000 });
@@ -791,7 +811,7 @@ describe('signals', () => {
         for (const name of ['a', 'b', 'c', 'd']) {
             assert.equal(await claims(`${name}-monitor-bot`, 62), 200, name);
         }
-        assert.equal(await claims(agent, 70), 200);
+        assert.equal(await claims(agent, 70), 403);
     });
 
     test('what a slow cache knows of an address is remembered once it answers', async () => {

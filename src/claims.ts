@@ -112,22 +112,30 @@ export function crawlerClaims(
         memory.set(ip, seen);
     };
     // What a read brings is this copy's from then on, since the next one can fail.
-    const learn = (ip: string, tag: string | undefined, stored: Seen | undefined): Seen => {
+    const learn = (ip: string, stored: Seen | undefined): Seen => {
         const seen = recall(ip, stored);
         if (stored !== undefined && stored.agents.length > 0) {
             remember(ip, seen);
-            if (tag !== undefined && (stored.forged.includes(tag) || stored.honest.includes(tag))) {
-                judged.note(ip, tag, stored.forged.includes(tag), stored.until);
+            // All of them, and not this visit's alone: the next one may come once the record is over.
+            for (const one of seen.forged) {
+                judged.note(ip, one, true);
+            }
+            // The honest ones are kept as long, or the address's forged one would speak for them once the record is over. One
+            // that this copy knows as forged stays so, whatever another copy's record has.
+            for (const one of seen.honest) {
+                if (judged.of(ip).get(one)?.forged !== true) {
+                    judged.note(ip, one, false);
+                }
             }
         }
         return seen;
     };
     // One that takes the cache too long is waited for with no visitor.
-    const consult = async (ip: string, tag: string | undefined, ms: number): Promise<Seen> => {
+    const consult = async (ip: string, ms: number): Promise<Seen> => {
         const key = await keyOf(ip);
-        return learn(ip, tag, await read(key, ms, warn, {
+        return learn(ip, await read(key, ms, warn, {
             onLate: (pending) => waitUntil(read(key, NOTING_WAIT_MS, warn, { pending: pending }).then((slow) => {
-                learn(ip, tag, slow);
+                learn(ip, slow);
             })),
         }));
     };
@@ -150,7 +158,7 @@ export function crawlerClaims(
                 return { agent: userAgent, claim: { ...claim, sent: true, spoofedBefore: false } };
             }
             const tag = await digest(userAgent);
-            const seen = await consult(ip, tag, waitMs);
+            const seen = await consult(ip, waitMs);
             const spoofedBefore = forgedAt(ip, seen);
             if (seen.agents.includes(tag) || seen.agents.length < MAX_AGENTS_PER_ADDRESS) {
                 return {
@@ -158,15 +166,20 @@ export function crawlerClaims(
                     claim: { ...claim, sent: true, spoofedBefore: spoofedBefore },
                 };
             }
+            // One that this copy knows as honest is no forgery for a record that filled up without it.
+            if (!hidden && !seen.forged.includes(tag) && judged.of(ip).get(tag)?.forged === false) {
+                return { claim: { sent: false, spoofedBefore: false } };
+            }
             return { claim: { ...claim, sent: false, spoofedBefore: spoofedBefore } };
         },
         withheld: async (ip, planned, claim, leftMs) => {
             if (ip === undefined) {
                 return { ...claim, sent: false, spoofedBefore: false };
             }
-            const seen = await consult(ip, planned.tag, Math.max(LEAST_WAIT_MS, Math.min(waitMs, leftMs)));
+            const seen = await consult(ip, Math.max(LEAST_WAIT_MS, Math.min(waitMs, leftMs)));
             const own = planned.tag === undefined ? undefined : judged.of(ip).get(planned.tag)?.forged;
             // Another copy may have found an agent forged since this one last passed it, and this read can fail where `plan`'s didn't.
+            // Nor does another copy's record clear one this copy knows as forged.
             const isHonest = planned.tag !== undefined && planned.isForged !== true && own !== true
                 && !seen.forged.includes(planned.tag) && (planned.isHonest === true || seen.honest.includes(planned.tag) || own === false);
             if (isHonest && claim.hidden !== true) {
@@ -196,8 +209,7 @@ export function crawlerClaims(
             }
             remember(ip, next);
             if (verdict !== undefined) {
-                // One the record alone has as forged stays so for as long as the record does.
-                judged.note(ip, tag, forged.includes(tag), verdict !== 'spoofed' && forged.includes(tag) ? next.until : undefined);
+                judged.note(ip, tag, forged.includes(tag));
             }
             if (stored !== undefined) {
                 await save(key, next, stored);
@@ -210,13 +222,12 @@ export function crawlerClaims(
                     if (slow !== undefined) {
                         // What this copy remembers can be gone by now, or have grown.
                         const whole = merged(next, recall(ip, slow));
-                        // One that says nothing new keeps the time it had left.
                         if (same(whole, slow)) {
                             whole.until = slow.until;
                         }
                         remember(ip, whole);
-                        if (slow.forged.includes(tag)) {
-                            judged.note(ip, tag, true, slow.until);
+                        if (whole.forged.includes(tag)) {
+                            judged.note(ip, tag, true);
                         }
                         await save(key, whole, slow);
                     }
@@ -256,11 +267,11 @@ interface Judged {
 /**
  * What the API made of each agent this copy of the Worker looked an address up with, for `lifeMs` past its last answer.
  * The copy's core can withhold the address's agents that long, which outlasts the record: its hour starts whenever it
- * first counts one. A verdict another copy's record brought ends with that record, and a forged one gives way to a later honest one alone.
+ * first counts one.
  */
 function verdicts(lifeMs: number): {
     of(ip: string): Map<string, Judged>;
-    note(ip: string, tag: string, forged: boolean, until?: number): void;
+    note(ip: string, tag: string, forged: boolean): void;
 } {
     const known = new Map<string, Map<string, Judged>>();
     const live = (ip: string): Map<string, Judged> => {
@@ -269,15 +280,11 @@ function verdicts(lifeMs: number): {
     };
     return {
         of: live,
-        note: (ip, tag, forged, until = Date.now() + lifeMs) => {
-            const before = live(ip).get(tag);
-            if (before !== undefined && (before.forged ? before.until >= until : !forged && before.until > until)) {
-                return;
-            }
+        note: (ip, tag, forged) => {
             if (known.size >= REMEMBERED && !known.has(ip)) {
                 known.clear();
             }
-            known.set(ip, live(ip).set(tag, { forged: forged, until: until }));
+            known.set(ip, live(ip).set(tag, { forged: forged, until: Date.now() + lifeMs }));
         },
     };
 }
