@@ -116,8 +116,8 @@ export function crawlerClaims(
         const seen = recall(ip, stored);
         if (stored !== undefined && stored.agents.length > 0) {
             remember(ip, seen);
-            if (tag !== undefined && seen.forged.includes(tag)) {
-                judged.note(ip, tag, true);
+            if (tag !== undefined && (stored.forged.includes(tag) || stored.honest.includes(tag))) {
+                judged.note(ip, tag, stored.forged.includes(tag), stored.until);
             }
         }
         return seen;
@@ -196,7 +196,8 @@ export function crawlerClaims(
             }
             remember(ip, next);
             if (verdict !== undefined) {
-                judged.note(ip, tag, forged.includes(tag));
+                // One the record alone has as forged stays so for as long as the record does.
+                judged.note(ip, tag, forged.includes(tag), verdict !== 'spoofed' && forged.includes(tag) ? next.until : undefined);
             }
             if (stored !== undefined) {
                 await save(key, next, stored);
@@ -214,8 +215,8 @@ export function crawlerClaims(
                             whole.until = slow.until;
                         }
                         remember(ip, whole);
-                        if (whole.forged.includes(tag)) {
-                            judged.note(ip, tag, true);
+                        if (slow.forged.includes(tag)) {
+                            judged.note(ip, tag, true, slow.until);
                         }
                         await save(key, whole, slow);
                     }
@@ -255,11 +256,11 @@ interface Judged {
 /**
  * What the API made of each agent this copy of the Worker looked an address up with, for `lifeMs` past its last answer.
  * The copy's core can withhold the address's agents that long, which outlasts the record: its hour starts whenever it
- * first counts one.
+ * first counts one. A verdict another copy's record brought ends with that record, and of two on one agent the later stands.
  */
 function verdicts(lifeMs: number): {
     of(ip: string): Map<string, Judged>;
-    note(ip: string, tag: string, forged: boolean): void;
+    note(ip: string, tag: string, forged: boolean, until?: number): void;
 } {
     const known = new Map<string, Map<string, Judged>>();
     const live = (ip: string): Map<string, Judged> => {
@@ -268,11 +269,15 @@ function verdicts(lifeMs: number): {
     };
     return {
         of: live,
-        note: (ip, tag, forged) => {
+        note: (ip, tag, forged, until = Date.now() + lifeMs) => {
+            const before = live(ip).get(tag);
+            if (before !== undefined && (before.until > until || (before.until === until && before.forged))) {
+                return;
+            }
             if (known.size >= REMEMBERED && !known.has(ip)) {
                 known.clear();
             }
-            known.set(ip, live(ip).set(tag, { forged: forged, until: Date.now() + lifeMs }));
+            known.set(ip, live(ip).set(tag, { forged: forged, until: until }));
         },
     };
 }
