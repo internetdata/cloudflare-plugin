@@ -1002,7 +1002,9 @@ globalThis.fetch = async (input, init) => {
     test('an ALLOW_PATHS entry that ends in a name is no way to the folder beside it', async () => {
         stub = freshStub();
         const mf = await worker({ ALLOW_PATHS: '/assets' });
-        for (const path of ['/assets..%2Fadmin', '/assets%2e%2e%2Fadmin', '/assets..', '/assets/img..%2Fadmin']) {
+        for (const path of ['/assets..%2Fadmin', '/assets%2e%2e%2Fadmin', '/assets..', '/assets/img..%2Fadmin',
+            '/assets/img..%E9%2Fadmin', '/assets-v2..%80%2Fadmin', '/assets/img..%00x', '/assets/img.%20.%00x', '/assets/img%2e%2e%2500x',
+            '/assets/img%c0%ae%c0%ae%00x', '/assets/img%ef%bc%8e%ef%bc%8e%00x']) {
             assert.equal((await visit(mf, VPN, path)).response.status, 403, path);
         }
         for (const path of ['/assets', '/assets/app.js', '/assets-v2/app.js', '/assets.json', '/assets/hm..%20a.txt']) {
@@ -1018,6 +1020,7 @@ globalThis.fetch = async (input, init) => {
             '/files/%u002e%ud83d%ude00/secret', '/files/.%ud83d%ude00/secret', '/files/..%00x',
             '/files/..%20x', '/files/..%2Fadmin',
             '/files/.%C0%80x', '/files/.%80%00x', '/files/.%20%00x', '/files/.%E2%80%8B%00x',
+            '/files/.%20%2500x', '/files/.%2520%00x', '/files/.%F0%80%80%80x', '/files/.%C0%2580x',
         ]) {
             assert.equal((await visit(mf, VPN, path)).response.status, 403, path);
         }
