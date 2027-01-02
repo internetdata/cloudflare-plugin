@@ -256,7 +256,7 @@ interface Judged {
 /**
  * What the API made of each agent this copy of the Worker looked an address up with, for `lifeMs` past its last answer.
  * The copy's core can withhold the address's agents that long, which outlasts the record: its hour starts whenever it
- * first counts one. A verdict another copy's record brought ends with that record, and of two on one agent the later stands.
+ * first counts one. A verdict another copy's record brought ends with that record, and a forged one gives way to a later honest one alone.
  */
 function verdicts(lifeMs: number): {
     of(ip: string): Map<string, Judged>;
@@ -271,7 +271,7 @@ function verdicts(lifeMs: number): {
         of: live,
         note: (ip, tag, forged, until = Date.now() + lifeMs) => {
             const before = live(ip).get(tag);
-            if (before !== undefined && (before.until > until || (before.until === until && before.forged))) {
+            if (before !== undefined && (before.forged ? before.until >= until : !forged && before.until > until)) {
                 return;
             }
             if (known.size >= REMEMBERED && !known.has(ip)) {
