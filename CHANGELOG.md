@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.20 - 2027-01-02
+
+### Fixes
+
+- With `spoofed` in `BLOCK`, go on refusing a forged crawler once the record that another copy of the Worker kept of it is over ([`1fb2d71`](https://github.com/internetdata/cloudflare-plugin/commit/1fb2d712d17a9de3afa3514529215c72a1ff944f))
+- Check the visitor at more spellings of a path out of `/assets`, such as `/assets/img..%E9/admin` and `/assets/img..%00x` ([`fb7d68a`](https://github.com/internetdata/cloudflare-plugin/commit/fb7d68a636b2ebbf824ba9f7963cfa3f5a7ac1ad))
+
 ## 1.4.19 - 2027-01-02
 
 ### Fixes
