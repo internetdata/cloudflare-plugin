@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.4.19 - 2027-01-02
+
+### Fixes
+
+- Check the visitor at a path such as `/assets../admin` when `/assets` is allowed. A server that puts a folder in the prefix's place could open a folder beside it with no check ([`5684e3c`](https://github.com/internetdata/cloudflare-plugin/commit/5684e3c4adcf8a815d76ce6ffb05e80a72dda3c3), [`cdde4c9`](https://github.com/internetdata/cloudflare-plugin/commit/cdde4c9acd93a923dded15d9e51965658639704b))
+- After an allowed prefix that ends in a dot, check the visitor where a server could stop reading the path behind a space or a stray byte too ([`5684e3c`](https://github.com/internetdata/cloudflare-plugin/commit/5684e3c4adcf8a815d76ce6ffb05e80a72dda3c3))
+- With `spoofed` in `BLOCK`, let an honest crawler back in once the record of a forged one on its address is over ([`b5a5bde`](https://github.com/internetdata/cloudflare-plugin/commit/b5a5bde9c085fdc00baf5451f69bbaf9a4aaef9b))
+
 ## 1.4.18 - 2027-01-01
 
 ### Fixes
